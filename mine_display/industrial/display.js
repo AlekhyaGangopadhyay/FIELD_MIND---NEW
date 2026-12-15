@@ -96,7 +96,7 @@ function measure(node, key) {
   } else if (numeric(value)) {
     const digits = ["MQ4_CH4_ppm","MG811_CO2_ppm","vibration_pulses"].includes(key) ? 0 :
       Math.abs(value) < 1 ? 3 : Math.abs(value) < 5 ? 2 : 1;
-    text = value.toLocaleString("en-US",{maximumFractionDigits:digits});
+    text = formatNumber(value,digits);
     if (value && Number(text) === 0) text = value.toExponential(1);
   } else if (value != null) text = String(value).replaceAll("_"," ");
   return {key,label,unit,symbol,rule,raw,value,text,level};
@@ -105,7 +105,7 @@ function measure(node, key) {
 function trend(node, key, large = false) {
   if (!node.timestamp) return "";
   const samples = histories.get(node.id) || [];
-  const values = samples.map(n => valueOf(n,key));
+  const values = samples.map(n => n.values[key]);
   const start = values.findLastIndex(v => !numeric(v)) + 1;
   const series = values.slice(start);
   if (series.length < 2) return "";
@@ -200,7 +200,7 @@ function summary() {
     ...nodes.flatMap(n => Object.keys(n.readings).filter(k => numeric(n.readings[k])))])];
   const rows = channels.map(key => {
     const values = nodes.map(n=>({n,m:measure(n,key)})).filter(x=>numeric(x.m.value));
-    const lowFirst = ["min_distance","velocity"].includes(key);
+    const lowFirst = ["min_distance","velocity","O2_pct","air_velocity_mps"].includes(key);
     const risk = level => priority.includes(level) ? priority.indexOf(level) : priority.length;
     values.sort((a,b)=>risk(a.m.level)-risk(b.m.level) || (lowFirst ? 1 : -1)*(a.m.value-b.m.value));
     if (!values.length) return {level:"missing",html:menu("compare",spec(key)[0],"No data",key,"missing")};
@@ -211,7 +211,7 @@ function summary() {
   const rank = [...priority,"reading","missing"];
   rows.sort((a,b)=>rank.indexOf(a.level)-rank.indexOf(b.level));
   return heading("Site summary",button("nodes",nodes.length+" nodes")) +
-    '<p>Highest alert first. Ties show the highest value, or lowest clearance or wall speed.</p>' +
+    '<p>Highest alert first. Ties show the highest value, or lowest oxygen, airflow, clearance or wall speed.</p>' +
     rows.map(row=>row.html).join("");
 }
 
@@ -326,6 +326,7 @@ function alarms() {
   return heading("All alerts") + (alerts.length ? alerts.map(a => {
     const node = a.node, m = measure(node,a.key), idx = nodes.indexOf(node);
     const label = [node.location, a.last ? "Last reported" : "", a.title].filter(Boolean).join(" · ");
+    if (idx < 0) return menu("settings", label, levelName(a.severity), "", a.severity);
     return menu(m.raw == null ? "node" : "detail",label,`${m.raw == null ? "" : m.text + " " + m.unit + " · "}${levelName(a.severity)}`,m.raw == null ? idx : idx+":"+a.key,a.severity);
   }).join("") : "<p>No active alerts reported.</p>") +
     "<p>Follow the mine’s emergency plan. Contact the person in charge using the site’s designated channel.</p>";
@@ -386,7 +387,7 @@ function draw(reset=false) {
     const old = main.querySelectorAll("button"), next = temp.content.querySelectorAll("button");
     if (old.length === next.length && [...old].every((b,i)=>b.dataset.key===next[i].dataset.key)) {
       next.forEach((b,i) => {
-        old[i].innerHTML = b.innerHTML;
+        if (old[i].innerHTML !== b.innerHTML) old[i].innerHTML = b.innerHTML;
         old[i].className = b.className;
         old[i].setAttribute("aria-label",b.getAttribute("aria-label") || b.textContent);
       });
@@ -402,19 +403,35 @@ function draw(reset=false) {
   });
 }
 
+// Keep trend values only. Raw vectors, metadata and alarm text can be large.
+function trendSample(node) {
+  const values = Object.create(null);
+  for (const key of Object.keys(specs)) {
+    const value = valueOf(node,key);
+    if (numeric(value)) values[key] = value;
+  }
+  return {timestamp:node.timestamp, values};
+}
+
 function receive(batch, data={}) {
   metadata = data;
   nodes = batch;
   for (const node of nodes) {
     let samples = histories.get(node.id) || [];
-    if (!node.timestamp || node.timestamp - samples.at(-1)?.timestamp > 6000) samples = [];
+    if (!node.timestamp || node.timestamp - samples.at(-1)?.timestamp >= 6000) samples = [];
     if (node.timestamp) {
       if (samples.at(-1)?.timestamp === node.timestamp) samples.pop();
-      samples.push(node);
+      samples.push(trendSample(node));
     }
     histories.set(node.id,samples.slice(-32));
   }
-  alerts = nodes.flatMap(node => node.alerts.map(a=>({...a,node}))).sort(strongest);
+  alerts = nodes.flatMap(node => node.alerts.map(a=>({...a,node})));
+  if (["degraded","fault"].includes(data.system?.health) && freshStamp(data.system.timestamp)) {
+    const node = {id:"system", name:"System", location:"System", alerts:[]};
+    const title = data.system.health === "fault" ? "Controller fault" : "Degraded health";
+    alerts.push({key:"health", severity:"fault", title, node});
+  }
+  alerts.sort(strongest);
   draw();
 }
 
@@ -424,7 +441,7 @@ function startDemo() {
   histories.clear();
   for (let i=-31;i<0;i++) for (const node of demoSnapshot(i,now+i*2000)) {
     if (!histories.has(node.id)) histories.set(node.id,[]);
-    histories.get(node.id).push(node);
+    histories.get(node.id).push(trendSample(node));
   }
   receive(demoSnapshot(0,now));
 }
