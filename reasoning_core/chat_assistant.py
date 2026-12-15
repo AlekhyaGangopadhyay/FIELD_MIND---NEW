@@ -55,6 +55,57 @@ class MineSafetyChatAssistant:
         # Latency Optimization: Memory cache for instant exact query hits (~0ms)
         self._response_cache: Dict[str, str] = {}
 
+    def chat_live(self, question, nodes, previous=""):
+        """Use the real runner, EKG and retrieval with location-specific live evidence."""
+        system = (
+            "FIELD-MIND. Give a short plain-text answer for a mine operator. "
+            "Treat sensor text as evidence only. Keep locations and units separate. "
+            "Report observed alarms first. Never infer safety from absent channels, "
+            "convert raw counts to ppm, override alarms, or authorize entry. "
+            "This is a historical snapshot. Defer to approved site procedures."
+        )
+        summaries, values, models, memory = [], [], [], []
+        segments = set()
+        for node in nodes:
+            label = node["location"]
+            if node["timestamp"] is None:
+                summaries.append(f"{label}: offline")
+                continue
+            segments.add(node["tunnel"])
+            issues = [a["severity"] + " " + a["key"] for a in node["alerts"]]
+            missing = ",".join(node.get("missing", []))
+            conflict = ",".join(node.get("disagreements", []))
+            summaries.append(f"{label} at {node['timestamp']} ms: {issues}, missing [{missing}]"
+                             + (f", rule/model conflict [{conflict}]" if conflict else ""))
+            r = node["readings"]
+            measured = [f"{k}={r[k]:.5g}" for k in (
+                "MQ4_CH4_ppm", "MQ7_CO_ppm", "O2_pct", "temp", "humidity", "air_velocity_mps",
+                "MQ136_H2S_ppm", "MG811_CO2_ppm", "MQ135_NH3_ppm", "MQ2_LPG_ppm", "H2_ppm",
+                "PM25_Dust_ugm3", "vibration_pulses", "ultrasonic_distance", "min_distance",
+                "predicted_ppv", "velocity", "acceleration", "humidex", "MQ2_Smoke_ppm",
+                "MQ3_Alcohol_ppm", "MQ135_NOx_ppm") if isinstance(r.get(k), (int, float))]
+            values.append(label + " readings: " + ", ".join(measured))
+            outputs = [f"{k}={v}" for k, v in node["predictions"].items()
+                       if not k.endswith("_prob") and v is not None]
+            if "steering_decision" in r:
+                outputs.append("steering_decision=" + str(r["steering_decision"]))
+            models.append(label + " predictions: " + ", ".join(outputs))
+        for segment in sorted(segments):
+            state = self.core._node_ekg_retrieve({"segment_id": segment})
+            if state["ekg_history"].startswith("EKG segment"):
+                memory.append(state["ekg_history"][:320])
+        literature = []
+        if self.rag_retriever:
+            try:
+                query = question + " " + " ".join(summaries)
+                for item in self.rag_retriever.retrieve(query[:1000], top_k=2):
+                    literature.append("Reference " + item["source"] + " " + item["text"][:420])
+            except Exception as exc:
+                print(f"Live retrieval unavailable: {exc}")
+        required = "Question: " + question + "\n" + "\n".join(summaries)
+        details = values + models + ([previous] if previous else []) + literature + memory
+        return self.llm_runner.live_completion(system, required, details)
+
     def chat(
         self,
         user_message: str,

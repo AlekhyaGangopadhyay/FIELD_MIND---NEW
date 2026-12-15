@@ -46,6 +46,7 @@ class OfflineLLMRunner:
                 self.workspace_root / 'reasoning_core' / 'models' / 'Qwen2.5-7B-Instruct-Q4_K_M.gguf',
                 self.workspace_root / 'gas_sensors' / 'models' / 'Qwen2.5-7B-Instruct-Q4_K_M.gguf',
                 self.workspace_root / 'models' / 'Qwen2.5-7B-Instruct-Q4_K_M.gguf',
+                Path('/home/jetson/models/qwen2.5-7b-instruct-q4_k_m.gguf'),
             ]
             model_path = next((str(c) for c in candidates if c.is_file()), None)
         self.model_path = model_path
@@ -123,6 +124,31 @@ class OfflineLLMRunner:
             f"<|im_start|>user\n{user_msg.strip()}<|im_end|>\n"
             f"<|im_start|>assistant\n"
         )
+
+    def live_completion(self, system, required, details):
+        """Generate only with GGUF. Keep question, locations and alarms in context."""
+        if not self.ensure_loaded():
+            raise RuntimeError(self._load_error or "No GGUF model found")
+        def prompt_for(text):
+            return self.format_chat_prompt(system, text.replace("<|", "< |"))
+
+        def size(text):
+            return len(self._llm.tokenize(prompt_for(text).encode("utf8")))
+
+        reserve = min(256, self.n_ctx // 4)
+        if size(required) + reserve >= self.n_ctx:
+            raise ValueError("Too many active alarms or question too long for GGUF context")
+        content = required
+        for detail in details:
+            candidate = content + "\n" + detail
+            if size(candidate) + reserve < self.n_ctx:
+                content = candidate
+        result = self._llm(prompt_for(content), max_tokens=reserve, temperature=0.15,
+                           top_p=0.9, stop=["<|im_end|>", "<|endoftext|>", "<|im_start|>"])
+        text = result["choices"][0]["text"].strip()
+        if not text:
+            raise RuntimeError("Empty GGUF response")
+        return text
 
     def run_reasoning(
         self,
