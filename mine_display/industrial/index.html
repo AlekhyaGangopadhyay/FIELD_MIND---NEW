@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en" data-feed="">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101316">
+  <title>FIELD-MIND | Mine monitor</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="display.css">
+  <script defer src="catalog.js"></script>
+  <script defer src="icons.js"></script>
+  <script defer src="sources.js"></script>
+  <script defer src="display.js"></script>
+</head>
+<body>
+  <div id="display">
+    <header>
+      <button class="brand" data-action="home" aria-label="Field Mind home">
+        <svg viewBox="0 0 48 38" aria-hidden="true" fill="currentColor">
+          <path d="M0 34 18 3h7l-18 31zm12 0 17-29 19 29h-8L29 17 20 34zm13 0 5-9 6 9z"/>
+        </svg>
+        <span>FIELD<b>MIND</b></span>
+      </button>
+      <button id="scope" data-action="nodes"></button>
+      <button id="listen" data-action="speak" hidden></button>
+      <button id="mode" data-action="settings"></button>
+      <time id="clock"></time>
+      <button id="settings" data-action="settings" aria-label="Display settings"></button>
+    </header>
+    <button id="banner" data-action="alerts">
+      <span class="alarm-label">
+        <span class="lamp" aria-hidden="true"></span>
+        <strong id="severity"></strong>
+      </span>
+      <span id="cause"></span>
+      <span id="count"></span>
+    </button>
+    <div class="sr" id="announce" aria-live="assertive" aria-atomic="true"></div>
+    <main id="content"></main>
+    <nav aria-label="Main"></nav>
+  </div>
+  <noscript>Monitoring unavailable. Enable JavaScript to view the display.</noscript>
+</body>
+</html>

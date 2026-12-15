@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en" data-feed="">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0d1117">
+  <title>FIELD-MIND | Mine HMI</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="display.css">
+  <script defer src="catalog.js"></script>
+  <script defer src="icons.js"></script>
+  <script defer src="sources.js"></script>
+  <script defer src="display.js"></script>
+</head>
+<body>
+  <div id="screen">
+    <header aria-label="System status">
+      <div class="brand">
+        <svg viewBox="0 0 48 38" aria-hidden="true" fill="currentColor">
+          <path d="M0 34 18 3h7l-18 31zm12 0 17-29 19 29h-8L29 17 20 34zm13 0 5-9 6 9z"/>
+        </svg>FIELD<span>MIND</span>
+      </div>
+      <span id="mode"></span>
+      <span id="health"></span>
+      <span id="signal"></span>
+      <span id="battery"></span>
+      <time id="time"></time>
+    </header>
+    <div id="banner">
+      <span id="severity"></span>
+      <span id="cause"></span>
+      <span id="notice"></span>
+    </div>
+    <div class="sr" role="alert" id="announce"></div>
+    <main id="content" aria-label="Mine overview"></main>
+    <nav id="dock" aria-label="Hardware keys F1 through F6"></nav>
+  </div>
+  <noscript>Monitoring unavailable. Enable JavaScript.</noscript>
+</body>
+</html>

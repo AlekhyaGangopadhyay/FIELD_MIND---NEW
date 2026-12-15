@@ -6,6 +6,10 @@ Each sensor domain has been elevated from a passive ML model into a fully **auto
 
 ---
 
+## Five-inch mine display
+
+Open the [dark HMI](mine_display/hmi/index.html) or the [previous industrial display](mine_display/industrial/index.html) on an 800 × 480 touchscreen. The [display guide](mine_display/README.md) covers simulation, local telemetry and hardware integration. Both prototypes require site validation before operational use.
+
 ## Architecture Overview
 
 FIELD-MIND is structured as an offline, edge-native safety intelligence loop:
