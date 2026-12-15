@@ -29,14 +29,14 @@ class Tier1Monitor:
     Loads and runs all pre-trained scikit-learn models across Gas, Env, Vibration, and Ultrasonic domains.
     Implements robust fallbacks for missing keys/shapes to ensure zero runtime crashes.
     """
-    def __init__(self, root_dir):
+    def __init__(self, root_dir, *, load_gas=True):
         self.root_dir = root_dir
         self.models = {}
         self.vibration_monitor = SW420VibrationMonitor()
         self.displacement_model = UltrasonicDisplacementModel()
-        self.load_all_models()
+        self.load_all_models(load_gas=load_gas)
         
-    def load_all_models(self):
+    def load_all_models(self, *, load_gas=True):
         """Loads all project models from their serialized joblib locations."""
         print("Loading Tier 1 pre-trained model registry...")
         
@@ -54,9 +54,10 @@ class Tier1Monitor:
             'co2_hazard'      : 'co2_hazard.joblib',
             'smoke_env'       : 'smoke_env_hazard.joblib',
         }
-        for key, name in gas_files.items():
-            path = os.path.join(gas_dir, name)
-            self._load_single_model('gas_' + key, path)
+        if load_gas:
+            for key, name in gas_files.items():
+                path = os.path.join(gas_dir, name)
+                self._load_single_model('gas_' + key, path)
             
         # 2. Environmental Models
         env_dir = os.path.join(self.root_dir, "temperature_humidity", "models")
