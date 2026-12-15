@@ -1,5 +1,15 @@
 # Unified Demo — FIELD-MIND End-to-End Showcase
 
+Use the [Pi to Jetson deployment guide](../mine_display/PI.md) for live USB ingestion, sensor inference and GGUF chat on both displays.
+
+Run `python3 jetson_preflight.py --require-gguf` to verify the local model and retrieval before startup. Run `python3 -m unified_demo.live_hub` on the Jetson with FIELDMIND_TOKEN set. This service does not start a simulator. It uses the production gas registry, Tier1Monitor, the deterministic evaluator and MineSafetyChatAssistant. Live questions bypass the demo response cache. If Qwen fails, the API reports unavailable.
+
+Build the Jetson runtime with `python3 -m unified_demo.package_jetson ../FieldMind-Jetson-Live.zip` from the repository root. The package includes the shipped sensor artifacts and FAISS index. Provide your installed ML environment, local embedding cache and GGUF separately.
+
+Run `FIELD_MIND_CHECK_MODELS=1 HF_HUB_OFFLINE=1 python3 -m unittest unified_demo.test_live_hub` for the API and model tests. In a full checkout with Playwright and Chromium, run `python3 -m unified_demo.check_live_display --model "$FIELDMIND_GGUF" --chrome /usr/bin/chromium` for an isolated browser bench test. It uses synthetic packets and the specified real GGUF. The alternative `--test-double` replaces only the assistant for UI development.
+
+## Console demonstrations
+
 This directory contains two runnable demos that exercise every completed layer of FIELD-MIND in a single pipeline:
 
 1. **Interactive Safety Hub** (`interactive_safety_hub.py`) — manual, single-node, single-timestamp CLI walkthrough.
