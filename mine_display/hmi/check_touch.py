@@ -163,6 +163,21 @@ def exercise(ws, directory, port):
     call("Page.navigate", url=f"http://127.0.0.1:{port}/")
     time.sleep(.7)
     shot("feed")
+    assert js("typeof demoSnapshot==='undefined'")
+    # An unchanged snapshot must not replace the node array or render a new trend.
+    js("window.beforePoll=nodes")
+    time.sleep(1.15)
+    assert js("nodes===window.beforePoll && nodes[0].timestamp!==null")
+    # Force an incomplete write, then restore exactly the same bytes (same ETag).
+    path = directory / "nodes.json"
+    original = path.read_bytes()
+    path.write_text("{", encoding="utf8")
+    time.sleep(1.2)
+    assert js("nodes.every(n=>!n.timestamp && !Object.keys(n.readings).length)")
+    path.write_bytes(original)
+    time.sleep(1.2)
+    assert js("nodes.every(n=>n.timestamp)")
+    update()
     assert js("$('battery').innerText==='53%' && $('signal').innerText.includes('82%')")
     assert "Node 6" in js("document.querySelector('#cause').innerText")
     assert "Hydrogen sulfide" in js("document.querySelector('#cause').innerText")
@@ -192,6 +207,8 @@ def exercise(ws, directory, port):
     update()
     time.sleep(1.5)
     assert js("!alarms[0].last && nodes[5].timestamp")
+    # The independent watchdog must expire readings even if fetch never completes.
+    js("window.fetch=()=>new Promise(()=>{})")
     time.sleep(5)
     assert js("[...document.querySelectorAll('.metric b')].every(e=>e.innerText==='—')")
     assert js("$('battery').innerText==='—'")
