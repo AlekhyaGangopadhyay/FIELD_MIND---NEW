@@ -1,0 +1,1 @@
+"""FIELD-MIND mine display."""
