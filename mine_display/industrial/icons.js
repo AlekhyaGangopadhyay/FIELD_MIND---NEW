@@ -1,4 +1,6 @@
 const shapes = {
+  oxygen: '<circle cx="9" cy="12" r="6"/><path d="M13 7a6 6 0 1 1 0 10"/>',
+  wind: '<path d="M3 7h10a2.5 2.5 0 1 0-2.5-2.5M2 12h17a2.5 2.5 0 1 0-2.5-2.5M5 17h8a2.5 2.5 0 1 1-2.5 2.5"/>',
   nodes: '<rect x="9" y="2" width="6" height="6" rx="1"/><path d="M12 8v4m-7 4v-4h14v4"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/>',
   molecule: '<circle cx="12" cy="5" r="3"/><circle cx="5" cy="17" r="3"/><circle cx="19" cy="17" r="3"/><path d="M10 8 6 14m8-6 4 6M8 17h8"/>',
   normal: '<circle cx="12" cy="12" r="9.5"/><path stroke-width="2.6" d="m7.5 12 3 3 6-6"/>',

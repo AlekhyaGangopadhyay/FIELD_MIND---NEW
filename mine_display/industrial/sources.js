@@ -1,21 +1,7 @@
 "use strict";
 
-const feed = document.documentElement.dataset.feed;
 const demoScenes = ["Critical", "Warning", "Normal", "Signal loss", "Danger"];
 let scene = 0;
-const priority = ["critical", "danger", "fault", "warning", "review", "normal"];
-const strongest = (a, b) => priority.indexOf(a.severity) - priority.indexOf(b.severity) ||
-  Number(!!a.last) - Number(!!b.last);
-
-function lost(node) {
-  const reported = (node.alerts || []).filter(a => a.key !== "connection").map(a => ({...a, last: true}));
-  return {
-    id: node.id, name: node.name, tunnel: node.tunnel, location: node.location,
-    lastStamp: node.lastStamp,
-    timestamp: null, readings: {}, predictions: {},
-    alerts: [...reported, {key:"connection", title:"Signal lost", severity:"fault"}].sort(strongest)
-  };
-}
 
 // Three synthetic streams. There is no fallback from the local feed to this data.
 function simulate(index, tick, now) {
@@ -60,55 +46,4 @@ function simulate(index, tick, now) {
 
 function demoSnapshot(tick, now) {
   return [0,1,2].map(i => simulate(i,tick,now));
-}
-
-function startFeed(receive) {
-  const known = new Map();
-  let data = {};
-  function publish() {
-    const nodes = Array.from(known.values());
-    if (!nodes.length) nodes.push(lost({id:"", name:"Feed", location:"No data"}));
-    receive(nodes, data);
-  }
-  // Check expiry separately from request completion so a hung producer cannot freeze readings.
-  function expire(force = false) {
-    let changed = false;
-    for (const [id, node] of known) {
-      if (node.timestamp && (force || Date.now() - node.timestamp >= 6000)) {
-        known.set(id, lost(node));
-        changed = true;
-      }
-    }
-    if (changed || force) publish();
-  }
-  async function poll() {
-    try {
-      const response = await fetch(feed, {cache:"no-store", signal:AbortSignal.timeout(3000)});
-      if (!response.ok) throw Error();
-      data = await response.json();
-      const present = new Set();
-      for (const incoming of data.nodes) {
-        const old = known.get(incoming.id);
-        const age = Date.now() - incoming.timestamp;
-        const fresh = incoming.timestamp && age >= 0 && age < 6000 &&
-          incoming.timestamp >= (old?.lastStamp || 0);
-        const next = fresh ? incoming : lost(old || incoming);
-        next.lastStamp = fresh ? incoming.timestamp : old?.lastStamp;
-        known.set(next.id, next);
-        present.add(next.id);
-      }
-      for (const [id, node] of known) {
-        if (!present.has(id)) known.set(id, lost(node));
-      }
-      publish();
-    } catch {
-      expire(true);
-    } finally {
-      setTimeout(poll,1000);
-    }
-  }
-  publish();
-  poll();
-  setInterval(expire,250);
-  document.addEventListener("visibilitychange", () => expire());
 }
