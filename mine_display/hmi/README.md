@@ -1,5 +1,7 @@
 # FIELD-MIND · underground display
 
+See the [Raspberry Pi guide](../PI.md) for the lightweight deployment, sensor agent connection and supported timestamps.
+
 Open [index.html](index.html) locally to run the offline **DEMO**. Choose **Menu → Display → Full screen**. The startup example shows a rising methane reading on Node 02. Use **Menu → Display → Demo scenarios** to try a critical event, warning, normal readings, signal loss or a clearance alert.
 
 ![Simulated 5-inch display](preview.png)
@@ -60,7 +62,7 @@ The server binds to loopback. Replace the snapshot atomically, ideally every two
 
 - Units are ppm, percent oxygen, °C and m/s. Use acquisition timestamps with synchronized clocks. Six seconds without current data expires a node. Missing nodes, future timestamps and invalid samples never select demo values. On disconnection the display removes live values and marks prior alarms as last reported.
 - Optional system inputs include `mesh_pct`, `lora_rssi_dbm`, `battery_pct`, `health` (`ok`, `degraded` or `fault`) and `timestamp`. The latest node time is used if system time is omitted.
-- Provide source assessments via `levels`, such as `warning`, `critical` or `fault`, or supply `alerts` entries with `key`, `severity` and `title`. Oxygen and air velocity are display-only without source assessment. The other alarm rules come from the [project evaluator](../../faiss_rag/safety_evaluator.py) and [display adapter](serve.py). Confirm all limits with the mine's safety team.
+- Provide source assessments via `levels`, such as `warning`, `critical` or `fault`, or supply `alerts` entries with `key`, `severity` and `title`. Oxygen and air velocity are display-only without source assessment. The other alarm rules come from the [project evaluator](../../faiss_rag/safety_evaluator.py) and [display adapter](../telemetry.py). Confirm all limits with the mine's safety team.
 - Optional `predictions` can include model outputs. Add `--models` for local inference with project ML dependencies. The [registry](../../gas_sensors/models/model_registry.json) lists 22 models. Twelve have local artifacts. Incomplete vectors are skipped. Other outputs require upstream results. Some artifacts saved with scikit-learn 1.6.0 emit compatibility warnings on 1.9.0. Match and validate the deployment environment before interpreting results.
 
 ## Optional local controller
