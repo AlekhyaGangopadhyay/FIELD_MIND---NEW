@@ -109,7 +109,7 @@ def exercise(ws, directory, port):
         assert js("document.querySelectorAll('.node').length") == 1
         assert js("document.querySelector('#banner').className") == "critical"
         tap(".brand")
-    for tab, pages in [(1,3),(2,3),(3,7)]:
+    for tab, pages in [(1,4),(2,4),(3,7)]:
         tap("nav button", tab)
         for p in range(pages):
             shot(f"tab{tab}_{p}")
@@ -134,19 +134,35 @@ def exercise(ws, directory, port):
         assert js("getComputedStyle(document.querySelector('.lamp')).animationName") == "none"
         assert js("document.querySelector('#banner').className") == ["", "warning", "normal", "fault", "danger"][i]
 
-    def update(drop=False):
+    def update(drop=False, fault=False):
         rows = []
         now = datetime.now(timezone.utc).isoformat()
         for i in range(1, 7 if not drop else 6):
             readings = dict(MQ4_CH4_ppm=300, MQ7_CO_ppm=8, PM25_Dust_ugm3=12, temp=21,
-                            humidity=58, vibration_pulses=2, min_distance=1.2, H2S_ppm=22 if i == 6 else 1)
+                            humidity=58, vibration_pulses=2, min_distance=1.2, H2S_ppm=22 if i == 6 and not fault else 1)
             rows.append(dict(timestamp=now, node_id=f"NODE_{i}", tunnel_id="East", readings=readings))
-        (directory / "nodes.json").write_text(json.dumps(rows), encoding="utf8")
+        payload = {"nodes": rows, "system": {"health": "fault"}} if fault else rows
+        (directory / "nodes.json").write_text(json.dumps(payload), encoding="utf8")
 
     update()
     call("Page.navigate", url=f"http://127.0.0.1:{port}/")
     time.sleep(.7)
     shot("feed")
+    assert js("typeof demoSnapshot==='undefined'")
+    # An unchanged snapshot must not replace the node array or render a new trend.
+    js("window.beforePoll=nodes")
+    time.sleep(1.15)
+    assert js("nodes===window.beforePoll && nodes[0].timestamp!==null")
+    # Force an incomplete write, then restore exactly the same bytes (same ETag).
+    path = directory / "nodes.json"
+    original = path.read_bytes()
+    path.write_text("{", encoding="utf8")
+    time.sleep(1.2)
+    assert js("nodes.every(n=>!n.timestamp && !Object.keys(n.readings).length)")
+    path.write_bytes(original)
+    time.sleep(1.2)
+    assert js("nodes.every(n=>n.timestamp)")
+    update()
     assert "Node 6" in js("document.querySelector('#cause').innerText")
     assert "Hydrogen sulfide" in js("document.querySelector('.matrix').innerText")
     tap("[data-action=next-block]")
@@ -161,6 +177,15 @@ def exercise(ws, directory, port):
     update()
     time.sleep(1.5)
     assert js("document.querySelector('.cell.critical b').innerText") == "22"
+    update(fault=True)
+    time.sleep(1.3)
+    assert js("alerts[0].key==='health' && document.querySelector('#banner').className==='fault'")
+    tap("#banner")
+    tap(".menu", 0)
+    assert js("overlay==='settings'")
+    tap(".brand")
+    # The independent watchdog must expire readings even if fetch never completes.
+    js("window.fetch=()=>new Promise(()=>{})")
     time.sleep(5)
     assert js("[...document.querySelectorAll('.cell b')].every(e=>e.innerText==='—')")
     shot("stale")

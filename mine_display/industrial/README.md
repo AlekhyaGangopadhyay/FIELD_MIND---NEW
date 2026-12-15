@@ -1,5 +1,7 @@
 # FIELD-MIND mine display
 
+See the [Raspberry Pi guide](../PI.md) for the lightweight deployment, sensor agent connection and supported timestamps.
+
 Open [index.html](index.html) directly in a current browser. Select **Display settings → Full screen** for the 5-inch 800 × 480 HDMI touchscreen. The offline demo starts with three simulated nodes, a critical methane alarm on Node 02 and a carbon monoxide warning on Node 03. Tap **DEMO** to switch scenarios.
 
 ![Three nodes on the 800 × 480 display](preview.png)
@@ -8,7 +10,7 @@ Open [index.html](index.html) directly in a current browser. Select **Display se
 
 - The top strip always shows the most urgent alert across **all** nodes, even when viewing one node. Tap the strip for every affected location, value and status. Tap **Listen** to hear alerts, checklists or a reading detail if the browser has an offline English voice.
 - **Overview** compares three nodes at a time. The default rows show methane, carbon monoxide, fine dust, temperature and vibration. Other alarming readings can replace default rows. For more nodes, tap the node range above the row labels or use **All nodes** to jump to any group.
-- **Site summary** shows the most urgent node for each numeric channel. Ties use the highest reading, except for clearance and wall speed where they use the lowest. Missing samples do not contribute to the calculation. Tap any row label to compare a single measurement across all nodes.
+- **Site summary** shows the most urgent node for each numeric channel. Ties use the highest reading, except for oxygen, air velocity, clearance and wall speed where they use the lowest. Missing samples do not contribute to the calculation. Tap any row label to compare a single measurement across all nodes.
 - Tap a **node header** for all readings, model outputs, gas models and other fields. **Only this node** keeps that node selected across tabs. The FIELD-MIND logo returns to all nodes. **All nodes → Compare any value** includes additional fields and individual elements of sensor arrays.
 - Tap a **value** for its exact input, available project rule and recent range. Each trend is scaled independently over up to 32 samples. Small changes may look large. The display can convert temperature to °F. Rule text keeps the original °C units.
 - **Gases**, **Mine** and **Models** have page arrows and a page picker. **Safety** has three shift reminders. Check marks last until reset or reload.
@@ -67,7 +69,7 @@ The server listens only on loopback. The producer should atomically replace the 
 }
 ```
 
-The adapter uses the newest record for each tunnel and node pair. It expects the seven core channels shown for Node 02. Other channels are optional. The [catalog](catalog.js) gives units and display names. The adapter also accepts the [simulator](../../unified_demo/streaming_safety_simulation.py) record format, optional `levels` keyed by reading, and `alerts` containing `key`, `severity` and an optional `title`. A saved simulation history is not current telemetry.
+The adapter uses the newest record for each tunnel and node pair. It expects the seven core channels shown for Node 02. Other channels are optional. The [catalog](../catalog.js) gives units and display names. The adapter also accepts the [simulator](../../unified_demo/streaming_safety_simulation.py) record format, optional `levels` keyed by reading, and `alerts` containing `key`, `severity` and an optional `title`. A saved simulation history is not current telemetry.
 
 The browser polls once per second and expires each sample after six seconds, a prototype setting for two-second updates. Omitted nodes remain visible with signal loss during the session. A full reload starts discovery again. The browser does not fall back to simulated measurements on feed failure.
 
@@ -75,7 +77,7 @@ The browser polls once per second and expires each sample after six seconds, a p
 
 The [registry](../../gas_sensors/models/model_registry.json) contains 22 entries. The 12 included files cover the eight-gas detector, five severity models, ammonia and CO₂ hazards, smoke and heat, the clean-air baseline, sensor warm-up and the MQ4 classifier. The two older combined hazard models and eight tournament variants have registry entries without local files. Their incoming results can still be displayed. A missing result is distinct from a negative result.
 
-[Local inference](gas_models.py) skips incomplete input vectors. The baseline and warm-up require all eight raw features from the baseline registry entry. MQ4 classification needs the 128 feature values or a `mq4_features` array. The eight-gas detector requires all eight concentrations. Detection probabilities describe presence, not severity. Upstream predictions are retained alongside conflicting local outputs under `local.*`. The most urgent alarm takes precedence.
+[Local inference](../gas_models.py) skips incomplete input vectors. The baseline and warm-up require all eight raw features from the baseline registry entry. MQ4 classification needs the 128 feature values or a `mq4_features` array. The eight-gas detector requires all eight concentrations. Detection probabilities describe presence, not severity. Upstream predictions are retained alongside conflicting local outputs under `local.*`. The most urgent alarm takes precedence.
 
 The display combines the [repository evaluator](../../faiss_rag/safety_evaluator.py), [gas model bands](../../gas_sensors/models/model_registry.json), [multi-node demo](../../unified_demo/multi_node_safety_hub.py), [shock monitor](../../vibration/structural_monitor.py) and source alerts. These are project settings, not validated site limits. The rules and models can disagree. Some scikit-learn artifacts were saved with 1.6.0 and produced version warnings under 1.9.0. Validate the deployment environment and model accuracy before relying on results.
 
