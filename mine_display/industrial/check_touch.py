@@ -217,9 +217,9 @@ def main():
                 with connect(target["webSocketDebuggerUrl"], max_size=None) as ws:
                     exercise(ws, directory, server.server_port)
             finally:
-                proc.terminate()
-                proc.wait(timeout=5)
                 server.shutdown()
+                proc.terminate()
+                proc.wait(timeout=20)
 
 
 if __name__ == "__main__":

@@ -63,7 +63,7 @@ function remember(n) {
   const samples = historyByNode.get(n.id) || [];
   const last = samples.at(-1);
   if (last && n.timestamp < last.time) return;
-  const sample = {time:n.timestamp,values:{}, gap:!!last && n.timestamp-last.time>=6000};
+  const sample = {time:n.timestamp,values:{}, gap:!!last && n.timestamp-last.time>=lifetimeMs};
   for (const key of Object.keys(specs)) {
     const value = read(n,key);
     if (numeric(value)) sample.values[key] = value;
@@ -104,7 +104,7 @@ function header() {
   const online = nodes.filter(n=>n.timestamp).length;
   const fresh = freshStamp(system.timestamp);
   const {battery_pct:b,mesh_pct:mesh,lora_rssi_dbm:rssi,health} = fresh ? system : {};
-  $("mode").textContent = feed ? "FEED" : "DEMO";
+  $("mode").textContent = jetsonMode ? "JETSON" : feed ? "FEED" : "DEMO";
   const fault = online !== nodes.length || alarms.some(a=>a.severity==="fault") || health==="fault" || health==="degraded";
   $("health").className = fault ? "fault" : "";
   $("health").innerHTML = icon(fault ? "fault" : "pulse") + (health==="fault" ? "System fault" : health==="degraded" ? "Degraded" :
@@ -233,7 +233,8 @@ function menu() {
     tile("browse","Compare","list","","All channels") +
     tile("alarms","Alarms","alerts","",alarms.length+" active") +
     tile("safety","Shift checks","safety","",completed.size+" of 3") +
-    tile("speak","Listen","sound","",voice()?"Local English":"No local voice","",!voice()) +
+    (jetsonMode ? tile("assistant","Jetson AI","model","","Analysis and chat") :
+      tile("speak","Listen","sound","",voice()?"Local English":"No local voice","",!voice())) +
     tile("settings","Display","settings","",feed?"Local feed":"Simulator");
 }
 
@@ -242,7 +243,8 @@ function settings() {
     tile("window","Trends","timer","",minutes+" minutes") +
     tile("units","Temperature","thermometer","",fahrenheit?"°F":"°C") +
     tile("keys","Hardware keys","settings","","F1–F6 and encoder") +
-    tile("results","Last request","list","",request?.status || "None") +
+    (jetsonMode ? tile("speak","Listen","sound","",voice()?"Local English":"No local voice","",!voice()) :
+      tile("results","Last request","list","",request?.status || "None")) +
     (feed ? tile("health","System","pulse","","Local connection") : tile("scenes","Demo scenarios","monitor","",demoScenes[scene]));
 }
 
@@ -470,6 +472,7 @@ function buttons() {
 document.addEventListener("pointerdown",()=>{encoder=false;});
 document.addEventListener("keydown",e=>{
   const key=e.key;
+  if (e.target.closest?.("#jetson-panel") && !/^F[1-6]$/.test(key)) return;
   if (e.altKey || e.metaKey || e.ctrlKey) return;
   const shortcut=/^F[1-6]$/.test(key);
   if (!shortcut && !["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Enter"," ","Escape"].includes(key)) return;
@@ -492,8 +495,10 @@ document.addEventListener("click",async event=>{
   const b=event.target.closest("button");
   if (!b || b.disabled || b.closest("[inert]")) return;
   const {action,arg}=b.dataset;
+  if (!action) return;
   window.speechSynthesis?.cancel();
   switch(action) {
+    case "assistant": window.jetsonPanel.open(); return;
     case "home": home(); break;
     case "back": view=stack.pop() || {name:"home"}; break;
     case "page": view.page=+arg; break;

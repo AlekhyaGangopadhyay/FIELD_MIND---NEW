@@ -139,7 +139,7 @@ function paintAlarm() {
   $("#count").innerHTML = icon("alerts") + (alerts.length || "No") + (alerts.length === 1 ? " alert" : " alerts") + icon("next");
   const message = alerts.map(a => [a.severity, a.node.location, a.last ? "last reported" : "", a.title].join(" ")).join(". ");
   if ($("#announce").textContent !== message) $("#announce").textContent = message;
-  $("#mode").textContent = !feed ? "DEMO" : nodes.some(n => !n.timestamp) ? "FAULT" : "FEED";
+  $("#mode").textContent = !feed ? "DEMO" : nodes.some(n => !n.timestamp) ? "FAULT" : jetsonMode ? "JETSON" : "FEED";
   $("#scope").innerHTML = icon("nodes") + `<span>${selected() ? esc(nameOf(selected())) : "All nodes ("+nodes.length+")"}</span>${icon("down")}`;
 }
 
@@ -333,7 +333,8 @@ function alarms() {
 }
 
 function safety() {
-  return `<div class="heading"><h1>Shift checks · ${checked.size} / 3</h1>${button("reset","Reset")}</div>` +
+  const assistant = jetsonMode ? menu("assistant","Jetson AI","Analysis and chat","","reading","model") : "";
+  return assistant + `<div class="heading"><h1>Shift checks · ${checked.size} / 3</h1>${button("reset","Reset")}</div>` +
     tasks.map(([symbol,text],i) => button("check",icon(symbol)+`<strong>${text}</strong>`+icon(checked.has(i)?"checked":"box"),i,"menu "+(checked.has(i)?"normal":"reading"))).join("") +
     "<p>Follow the approved site checklist. These reminders cannot authorize entry.</p>";
 }
@@ -341,6 +342,7 @@ function safety() {
 function settings() {
   return heading("Display",document.fullscreenEnabled ? button("full",icon("expand")+(document.fullscreenElement?"Exit full screen":"Full screen")) : "") +
     (!feed ? `<div class="choices">${demoScenes.map((name,i) => button("scene",name,i,i===scene?"chosen":"")).join("")}</div>` :
+      jetsonMode ? menu("assistant","Jetson AI","Analysis and chat","","reading","model") :
       `<p>Local feed · ${metadata.inference ? "Gas models enabled" : "Supplied predictions"} · Samples expire after 6 s</p>`) +
     menu("units","Temperature",fahrenheit?"°F":"°C","","reading","thermometer") +
     menu("registry-list","Gas models","By node","","reading","model") +
@@ -418,7 +420,7 @@ function receive(batch, data={}) {
   nodes = batch;
   for (const node of nodes) {
     let samples = histories.get(node.id) || [];
-    if (!node.timestamp || node.timestamp - samples.at(-1)?.timestamp >= 6000) samples = [];
+    if (!node.timestamp || node.timestamp - samples.at(-1)?.timestamp >= lifetimeMs) samples = [];
     if (node.timestamp) {
       if (samples.at(-1)?.timestamp === node.timestamp) samples.pop();
       samples.push(trendSample(node));
@@ -456,6 +458,8 @@ document.addEventListener("click",async e => {
   const target = e.target.closest("button");
   if (!target) return;
   const {action,key} = target.dataset;
+  if (!action) return;
+  if (action === "assistant") return window.jetsonPanel.open();
   if (action === "speak") return speak();
   window.speechSynthesis?.cancel();
   if (action === "back") {

@@ -1,5 +1,7 @@
 # FIELD-MIND · underground display
 
+Use the [Pi to Jetson deployment guide](../PI.md) for live USB ingestion, sensor inference and GGUF chat on both displays.
+
 See the [Raspberry Pi guide](../PI.md) for the lightweight deployment, sensor agent connection and supported timestamps.
 
 Open [index.html](index.html) locally to run the offline **DEMO**. Choose **Menu → Display → Full screen**. The startup example shows a rising methane reading on Node 02. Use **Menu → Display → Demo scenarios** to try a critical event, warning, normal readings, signal loss or a clearance alert.

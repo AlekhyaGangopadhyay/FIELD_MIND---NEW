@@ -1,5 +1,7 @@
 # FIELD-MIND mine display
 
+Use the [Pi to Jetson deployment guide](../PI.md) for live USB ingestion, sensor inference and GGUF chat on both displays.
+
 See the [Raspberry Pi guide](../PI.md) for the lightweight deployment, sensor agent connection and supported timestamps.
 
 Open [index.html](index.html) directly in a current browser. Select **Display settings → Full screen** for the 5-inch 800 × 480 HDMI touchscreen. The offline demo starts with three simulated nodes, a critical methane alarm on Node 02 and a carbon monoxide warning on Node 03. Tap **DEMO** to switch scenarios.

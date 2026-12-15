@@ -38,12 +38,17 @@ class GasModels:
         sys.path.insert(0, str(GAS))
         torch.set_num_threads(1)
         self.models = {}
+        self.unavailable = []
         for name in FEATURES:
-            model = joblib.load(artifact(name))
-            self.models[name] = model["model"] if isinstance(model, dict) else model
+            try:
+                model = joblib.load(artifact(name))
+                self.models[name] = model["model"] if isinstance(model, dict) else model
+            except Exception:
+                logging.exception("Cannot load %s", name)
+                self.unavailable.append(name)
 
     def predict(self, readings):
-        result, failed = {}, []
+        result, failed = {}, list(self.unavailable)
         for name, model in self.models.items():
             features = FEATURES[name]
             if not all(type(readings.get(key)) in (int, float) for key in features):

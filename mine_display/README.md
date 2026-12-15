@@ -1,5 +1,7 @@
 # FIELD-MIND · 5-inch mine displays
 
+Use the [Pi to Jetson deployment guide](PI.md) for live USB ingestion, sensor inference and GGUF chat on both displays.
+
 ## Raspberry Pi
 
 See the [Pi deployment and producer guide](PI.md). Both screens share one Python adapter, channel catalog and browser feed. Use the standard-library server with upstream predictions for the smallest deployment. Unchanged polls reuse the frame until expiry. Each browser retains local trends and handles expiry independently of the HTTP request.

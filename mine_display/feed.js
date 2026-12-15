@@ -1,5 +1,7 @@
 "use strict";
 
+const jetsonMode = document.documentElement.hasAttribute("data-jetson");
+let lifetimeMs = 6000;
 const feed = document.documentElement.dataset.feed;
 const priority = ["critical", "danger", "fault", "warning", "review", "normal"];
 const strongest = (a, b) => priority.indexOf(a.severity) - priority.indexOf(b.severity) ||
@@ -27,7 +29,7 @@ function lost(node) {
 
 function freshStamp(stamp) {
   const age = Date.now() - stamp;
-  return Number.isFinite(stamp) && age >= 0 && age < 6000;
+  return Number.isFinite(stamp) && age >= 0 && age < lifetimeMs;
 }
 
 function startFeed(receive) {
@@ -37,6 +39,7 @@ function startFeed(receive) {
     const nodes = Array.from(known.values());
     if (!nodes.length) nodes.push(lost({id:"", name:"Feed", location:"No data"}));
     receive(nodes, data);
+    if (jetsonMode) window.jetsonPanel?.update(nodes,data);
   }
   // Check expiry separately from request completion so a hung producer cannot freeze readings.
   function expire(force = false) {
@@ -71,6 +74,11 @@ function startFeed(receive) {
         throw Error("Invalid snapshot");
       }
       tag = response.headers.get("ETag");
+      if (jetsonMode) {
+        if (frame.source !== "jetson" || !Number.isInteger(frame.ttl_ms) ||
+            frame.ttl_ms < 2000 || frame.ttl_ms > 60000) throw Error("Invalid Jetson frame");
+        lifetimeMs = frame.ttl_ms;
+      }
       data = frame;
       const present = new Set();
       for (const incoming of data.nodes) {

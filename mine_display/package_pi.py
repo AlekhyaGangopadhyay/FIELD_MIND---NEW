@@ -8,7 +8,8 @@ HERE = Path(__file__).resolve().parent
 
 def build(target):
     files = ["__init__.py", "catalog.js", "feed.js", "gas_models.py", "publish.py",
-             "server.py", "telemetry.py", "test_feed.py"]
+             "server.py", "telemetry.py", "test_feed.py", "pi.py", "jetson.py",
+             "assistant.js", "assistant.css", "check_jetson.py", "test_receiver.py"]
     for display in ("hmi", "industrial"):
         files.extend(f"{display}/{name}" for name in (
             "__init__.py", "index.html", "display.css", "display.js", "icons.js", "sources.js", "serve.py"))

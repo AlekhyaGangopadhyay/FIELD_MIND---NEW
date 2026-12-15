@@ -62,6 +62,7 @@ FLAGS = {
     "shock_alert": "vibration_pulses", "vibration_hazard": "predicted_ppv",
     "proximity_alert": "min_distance", "collapse_imminent": "ultrasonic_distance",
     "smoke_alarm": "smoke_alarm", "anomaly_detected": "anomaly_detected",
+    "co2_environment_anomaly": "co2_environment_anomaly",
     "hardware_anomaly": "hardware_anomaly", "sensor_fault": "sensor_fault",
     "coherence_anomaly": "coherence_anomaly", "part1_warmup": "part1_warmup",
     "blockage_detected": "blockage_detected", "hazard_alert": "hazard_alert",
@@ -194,10 +195,10 @@ def unpack(row):
     return source, outputs, extras, problems
 
 
-def make_frame(row, models=None, *, required=HMI):
+def make_frame(row, models=None, *, required=HMI, ttl_ms=TTL_MS):
     info = identity(row)
     stamp = timestamp(row)
-    if not 0 <= time.time() * 1000 - stamp < TTL_MS:
+    if not 0 <= time.time() * 1000 - stamp < ttl_ms:
         raise ValueError("No current sample")
     source, outputs, extras, problems = unpack(row)
     valid, missing = {}, []
@@ -354,7 +355,7 @@ def offline(info):
         dict(severity="fault", key="connection", title="No current data")])
 
 
-def snapshot(payload, models=None, *, required=HMI):
+def snapshot(payload, models=None, *, required=HMI, ttl_ms=TTL_MS):
     """Select the latest record independently for each tunnel/node pair."""
     rows = payload.get("nodes", [payload]) if isinstance(payload, dict) else payload
     if not isinstance(rows, list) or not rows:
@@ -379,7 +380,7 @@ def snapshot(payload, models=None, *, required=HMI):
         try:
             if stamp < 0:
                 raise ValueError("Invalid or future timestamp")
-            nodes.append(make_frame(row, models, required=required))
+            nodes.append(make_frame(row, models, required=required, ttl_ms=ttl_ms))
         except INVALID:
             nodes.append(offline(info))
     system = payload.get("system", {}) if isinstance(payload, dict) else {}
@@ -393,7 +394,7 @@ def snapshot(payload, models=None, *, required=HMI):
             health["health"] = system["health"]
         try:
             stamp = timestamp(system) if "timestamp" in system else max(n["timestamp"] or 0 for n in nodes)
-            if not 0 <= now - stamp < TTL_MS:
+            if not 0 <= now - stamp < ttl_ms:
                 raise ValueError("No current system data")
             health["timestamp"] = stamp
         except INVALID:
