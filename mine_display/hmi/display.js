@@ -42,7 +42,7 @@ function measurement(n,key) {
       const converted = key === "temp" && fahrenheit ? value * 1.8 + 32 : value;
       const decimals = {MQ4_CH4_ppm:0, MQ7_CO_ppm:1, O2_pct:1, temp:1, air_velocity_mps:2}[key];
       text = decimals == null ? String(Number(converted.toPrecision(5))) :
-        converted.toLocaleString("en-US",{minimumFractionDigits:decimals,maximumFractionDigits:decimals});
+        formatNumber(converted,decimals,true);
       if (converted && Number(text) === 0) text = converted.toExponential(1);
     } else text = String(value);
   }
@@ -68,8 +68,8 @@ function remember(n) {
     const value = read(n,key);
     if (numeric(value)) sample.values[key] = value;
   }
-  if (last && !sample.gap && !last.breakAfter && Math.floor(n.timestamp/10000) === Math.floor(last.time/10000)) {
-    sample.gap = last.gap;
+  if (last && Math.floor(n.timestamp/10000) === Math.floor(last.time/10000)) {
+    sample.gap ||= last.gap;
     samples.pop();
   }
   if (last?.breakAfter) sample.gap=true;
@@ -102,7 +102,7 @@ function trace(n,key,large=false) {
 
 function header() {
   const online = nodes.filter(n=>n.timestamp).length;
-  const fresh = system.timestamp && Date.now() - system.timestamp < 6000 && system.timestamp <= Date.now();
+  const fresh = freshStamp(system.timestamp);
   const {battery_pct:b,mesh_pct:mesh,lora_rssi_dbm:rssi,health} = fresh ? system : {};
   $("mode").textContent = feed ? "FEED" : "DEMO";
   const fault = online !== nodes.length || alarms.some(a=>a.severity==="fault") || health==="fault" || health==="degraded";
@@ -323,7 +323,10 @@ function dockKeys() {
 }
 
 // Retain button elements across data updates so an encoder or touch does not lose its target.
+const lastMarkup = new WeakMap();
 function update(root,html) {
+  if (lastMarkup.get(root) === html) return;
+  lastMarkup.set(root,html);
   const template=document.createElement("template");
   template.innerHTML=html;
   const old=[...root.children], next=[...template.content.children];
@@ -361,7 +364,7 @@ function receive(batch,data={}) {
     }
   }
   alarms=nodes.flatMap(n=>n.alerts.map(a=>({...a,node:n,id:alarmID(n,a)}))).sort(strongest);
-  if (["degraded","fault"].includes(system.health) && Date.now()-system.timestamp>=0 && Date.now()-system.timestamp<6000) {
+  if (["degraded","fault"].includes(system.health) && freshStamp(system.timestamp)) {
     const node={id:"system",name:"System",location:"System",alerts:[]};
     const a={key:"health",title:system.health==="fault"?"Controller fault":"Degraded health",severity:"fault"};
     alarms.push({...a,node,id:alarmID(node,a)});
@@ -438,7 +441,9 @@ async function submit(action) {
 
 async function refresh() {
   const prior=request;
-  if (!feed || !prior?.id) return;
+  if (!feed || !prior?.id || prior.checking) return;
+  prior.checking=true;
+  const before=prior.status;
   try {
     const response=await fetch("/commands/"+prior.id,{cache:"no-store",signal:AbortSignal.timeout(2500)});
     const result=await response.json();
@@ -455,7 +460,8 @@ async function refresh() {
       prior.message="No controller confirmation. Use the approved site procedure.";
     }
   }
-  draw();
+  prior.checking=false;
+  if (prior.status!==before) draw();
 }
 
 function buttons() {
@@ -532,7 +538,7 @@ document.addEventListener("click",async event=>{
 });
 
 setInterval(()=>{
-  header();
+  $("time").textContent = new Date().toTimeString().slice(0,8);
   if (request?.id && !request.done && !pending) refresh();
 },1000);
 if (feed) startFeed(receive);
