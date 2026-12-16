@@ -8,7 +8,7 @@ from mine_display.gas_models import FEATURES, artifact
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def build(target):
+def build(target, update=False):
     groups = {
         "mine_display": "__init__.py gas_models.py telemetry.py catalog.js pi.py jetson.py server.py feed.js assistant.js assistant.css check_jetson.py",
         "unified_demo": "__init__.py live_hub.py live_models.py calibration.py test_live_hub.py",
@@ -36,13 +36,17 @@ def build(target):
             raise FileNotFoundError(path)
     with ZipFile(target, "x", compression=ZIP_DEFLATED, compresslevel=9) as archive:
         archive.write(ROOT / "mine_display" / "PI.md", "README.md")
+        if update:
+            archive.write(ROOT / "unified_demo/install_update.py", "__main__.py")
+            archive.writestr("FILES.txt", "".join(path.relative_to(ROOT).as_posix() + "\n" for path in files))
         for path in files:
-            archive.write(path, path.relative_to(ROOT))
+            archive.write(path, ("files/" if update else "") + path.relative_to(ROOT).as_posix())
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--update", action="store_true", help="Build an executable in-place update ZIP")
     args = parser.parse_args()
-    build(args.output)
+    build(args.output, args.update)
     print(f"Created {args.output} ({args.output.stat().st_size:,} bytes)")
