@@ -4,8 +4,7 @@ from matplotlib import font_manager as fm
 from matplotlib.patches import FancyBboxPatch, Rectangle, Polygon
 import numpy as np
 
-for f in ("times.ttf", "timesbd.ttf", "timesi.ttf", "timesbi.ttf"):
-    fm.fontManager.addfont("C:/Windows/Fonts/" + f)
+fm.findfont(fm.FontProperties(family="Times New Roman"), fallback_to_default=False)
 mpl.rcParams.update({
     "font.family": "Times New Roman",
     "mathtext.fontset": "custom",

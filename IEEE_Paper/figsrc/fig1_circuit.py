@@ -1,138 +1,106 @@
-import sys; sys.path.insert(0, __file__.rsplit("figsrc", 1)[0] + "figsrc")
-from style import *
-import matplotlib.pyplot as plt
+"""As-built fixed node. Pin assignments follow hardware reference 3.3–3.5."""
+from print_style import (page, rect, label, wire, arrow, save,
+                         INK, BLUE, CORAL, MINT, LILAC, SAND, GRAY)
 
-W, H = 7.16, 4.0
-fig, ax = canvas(W, H)
 
-def netlabel(x, y, text, side="r", c=INK, fs=6.3):
-    ha = "left" if side == "r" else "right"
-    dx = 0.04 if side == "r" else -0.04
-    ax.text(x + dx, y, text, fontsize=fs, ha=ha, va="center", color=c)
+def draw():
+    fig, ax = page(516, 205)
 
-# ---------------- gas channels ----------------
-rows = []
-y = 3.28
-names = ["MQ-2", "MQ-3", "MQ-4", None, "MQ-135", "MQ-136", "MG811", "MQ-7"]
-for i, n in enumerate(names):
-    yy = y - 0.285 * i - (0.45 if i >= 4 else 0)
-    rows.append((n, yy))
+    def txt(x,y,s,bold=False,align="center",size=8,ink=INK):
+        label(ax,x,y,s,size,bold,align,ink)
 
-ax.text(0.05, 3.86, "(a) Gas channels", fontsize=8, fontweight="bold")
-ax.text(3.78, 3.86, "(b) Node controller", fontsize=8, fontweight="bold")
-ax.text(5.80, 3.86, "(c) Digital and dust sensors", fontsize=8, fontweight="bold")
+    for x, title in [(1,"(a)  Analog gas channels"), (142,"(b)  Conversion"),
+                     (284,"(c)  Acquisition and radio"),(415,"(d)  Other sensors")]:
+        txt(x,5,title,True,"left",8.8)
+    # Each signal passes through an independent pair of equal resistors.
+    groups = [(14,BLUE,"0x48","GND",[("MQ-2","LPG / smoke"),("MQ-3","Alcohol"),
+                                     ("MQ-4","Methane"),None]),
+              (86,MINT,"0x49","3.3 V",[("MQ-135","Mixed gas"),("MQ-136","H₂S"),
+                                      ("MG811","CO₂"),("MQ-7","CO")])]
+    for y, scheme, addr, strap, sensors in groups:
+        rect(ax,142,y,80,66,scheme)
+        txt(182,y+7,"ADS1115   "+addr,True,size=8.4)
+        for k,item in enumerate(sensors):
+            cy=y+19+13*k
+            txt(148,cy,"A"+str(k),True,"left")
+            if item:
+                rect(ax,1,cy-5.7,87,11.4,scheme,lw=.5)
+                txt(4,cy,item[0],True,"left")
+                txt(85,cy,item[1],False,"right")
+                wire(ax,(88,cy),(102,cy))
+                rect(ax,102,cy-4.8,22,9.6,SAND,lw=.55)
+                txt(113,cy,"÷2",True)
+                arrow(ax,(124,cy),(142,cy))
+            else:
+                txt(135,cy,"Unused",False,"right",8,GRAY[1])
+        txt(215,y+22,"SDA",True,"right")
+        txt(215,y+36,"SCL",True,"right")
+        txt(215,y+50,"ADDR",False,"right")
+        txt(215,y+59,strap,False,"right")
+    # A common I2C pair. The open crossover on SCL has no junction with SDA.
+    for xx, yy, pin, shade in [(235,36,"GPIO41",BLUE[1]),(248,50,"GPIO42",MINT[1])]:
+        wire(ax,(222,yy),(xx,yy),(xx,yy+72),(222,yy+72),color=shade,lw=1)
+        if pin == "GPIO41":
+            arrow(ax,(xx,yy),(284,yy),color=shade)
+            arrow(ax,(267,yy),(xx+2,yy),color=shade)
+        else:
+            arrow(ax,(284,yy),(xx+2,yy),color=shade)
+        ax.plot(xx,yy,"o",ms=2.7,color=shade,zorder=4)
+    wire(ax,(232.7,50),(237.3,50),color="white",lw=3)
+    wire(ax,(222,50),(248,50),color=MINT[1],lw=1)
+    txt(253,21,"I²C bus",True)
+    txt(253,29,"100 kHz")
+    rect(ax,284,14,96,138,LILAC)
+    txt(332,22,"Heltec WiFi LoRa",True,size=9)
+    txt(332,30,"32 V3",True,size=8.5)
+    for y,pin in [(36,41),(50,42)]:
+        txt(288,y+1,"GPIO"+str(pin),True,"left")
+    for y,pin in [(48,47),(72,48),(103,26),(123,7)]:
+        txt(376,y,"GPIO"+str(pin),True,"right")
+    for y,s in [(67,"ESP32-S3"),(84,"SX1262"),(96,"433 MHz"),(108,"SF9")]:
+        txt(290,y,s,True if y in (67,84) else False,"left",8.3)
+    txt(332,142,"Onboard OLED",True)
+    rect(ax,415,29,100,25,BLUE)
+    txt(465,36,"DHT22",True)
+    txt(465,46,"Temperature and RH")
+    rect(ax,415,61,100,23,MINT)
+    txt(465,67,"SW-420",True)
+    txt(465,77,"Pulse interrupt")
+    rect(ax,415,91,100,61,CORAL)
+    txt(465,98,"GP2Y1010AU0F",True)
+    txt(420,106,"Pin 3   LED trigger",False,"left")
+    txt(420,122,"Pin 5   Dust voltage",False,"left")
+    txt(465,136,"Pin 1   150 Ω to 5 V")
+    txt(465,146,"220 µF to ground")
+    for y,name in [(48,"Data"),(72,"Pulses"),(103,"LED"),(123,"Analog")]:
+        txt(397.5,y-5,name)
+        arrow(ax,*(((380,y),(415,y)) if y==103 else ((415,y),(380,y))))
+    # Enlarged electrical detail for one divider, repeated on all seven inputs.
+    rect(ax,1,160,221,44,SAND)
+    txt(8,168,"Divider on each gas output",True,"left",8.7)
+    txt(8,182,"AO",True,"left")
+    wire(ax,(23,182),(41,182))
+    for x in [41,128]:
+        rect(ax,x,178,32,8,("white",INK),lw=.65)
+        txt(x+16,182,"10 kΩ")
+    wire(ax,(73,182),(128,182))
+    ax.plot(99,182,"o",color=INK,ms=3)
+    arrow(ax,(99,182),(99,197))
+    txt(106,196,"ADC input",True,"left")
+    wire(ax,(160,182),(185,182),(185,189))
+    for i in range(3):
+        wire(ax,(178+2*i,189+2*i),(192-2*i,189+2*i))
+    txt(199,182,"GND")
+    rect(ax,230,160,285,44,GRAY)
+    txt(237,168,"Power distribution",True,"left",8.7)
+    txt(507,168,"V8 shield, two 18650 cells",False,"right")
+    for y,rail,desc in [(179,"5 V","Heltec supply, gas modules and dust sensor"),
+                        (189,"3.3 V","Both converters, DHT22 and SW-420"),
+                        (199,"GND","Common return for all modules and dividers")]:
+        txt(237,y,rail,True,"left")
+        txt(273,y,desc,False,"left")
+    save(fig,"fig1-circuit")
 
-# module group
-box(ax, 0.05, rows[-1][1] - 0.17, 0.92, rows[0][1] - rows[-1][1] + 0.17 + 0.35, fc="white", ec=MID, lw=0.6, r=0.04, z=0.4)
-ax.text(0.51, rows[0][1] + 0.20, "Gas modules", fontsize=6.6, ha="center", color=GRAY)
-for n, yy in rows:
-    if n is None: continue
-    box(ax, 0.12, yy - 0.095, 0.62, 0.19, n, fc=LIGHT, ec=NAVY, fs=7, lw=0.6)
-    line(ax, [0.74, 1.12], [yy, yy])
-    # divider block
-    box(ax, 1.12, yy - 0.095, 0.34, 0.19, r"$\div$2", fc="white", ec=INK, fs=7, lw=0.6)
-    line(ax, [1.46, 1.80], [yy, yy])
 
-# ADS1115 boxes
-def ads(i0, i1, title, addr):
-    ytop = rows[i0][1] + 0.14 + 0.34
-    ybot = rows[i1][1] - 0.14
-    box(ax, 1.80, ybot, 1.05, ytop - ybot, fc=LIGHT, ec=TEAL, lw=0.8, r=0.04)
-    ax.text(2.325, ytop - 0.09, title, ha="center", va="center", fontsize=7.2, fontweight="bold", color=TEAL)
-    ax.text(2.325, ytop - 0.25, addr, ha="center", va="center", fontsize=6.4, color=GRAY)
-    for k, i in enumerate(range(i0, i1 + 1)):
-        yy = rows[i][1]
-        ax.text(1.86, yy + 0.0, f"A{k}", fontsize=6.4, va="center", ha="left", color=TEAL)
-        if rows[i][0] is None:
-            ax.text(2.0, yy, "n.c.", fontsize=6.2, va="center", ha="left", color=GRAY)
-    return ytop, ybot
-t1, b1 = ads(0, 3, "ADS1115 #1", "0x48 (ADDR\u2192GND)")
-t2, b2 = ads(4, 7, "ADS1115 #2", "0x49 (ADDR\u21923V3)")
-
-# I2C bus: pins on the right edge of each ADS
-sda_x, scl_x = 3.10, 3.24
-for (t, b) in ((t1, b1), (t2, b2)):
-    ym = (t + b) / 2
-    ys, yc = ym + 0.06, ym - 0.06
-    line(ax, [2.85, sda_x], [ys, ys], c=NAVY); ax.text(2.82, ys, "SDA", fontsize=6.1, ha="right", va="center")
-    line(ax, [2.85, scl_x], [yc, yc], c=MAROON); ax.text(2.82, yc, "SCL", fontsize=6.1, ha="right", va="center")
-    ax.plot([sda_x], [ys], "o", ms=1.8, c=NAVY, zorder=4); ax.plot([scl_x], [yc], "o", ms=1.8, c=MAROON, zorder=4)
-    # supply pins
-    ax.text(2.82, ym - 0.2, "VDD  +3V3", fontsize=5.8, ha="right", va="center", color=GRAY)
-    ax.text(2.82, ym - 0.31, "GND", fontsize=5.8, ha="right", va="center", color=GRAY)
-
-# Heltec
-hx, hy, hw, hh = 3.78, 0.62, 1.46, 2.72
-box(ax, hx, hy, hw, hh, fc="white", ec=NAVY, lw=1.0, r=0.05)
-ax.text(hx + hw / 2, hy + hh - 0.17, "Heltec WiFi LoRa 32 V3", ha="center", fontsize=7.6, fontweight="bold", color=NAVY)
-ax.text(hx + hw / 2, hy + hh - 0.34, "ESP32-S3 \u00b7 SX1262", ha="center", fontsize=6.8, color=INK)
-box(ax, hx + 0.20, hy + 0.46, hw - 0.40, 0.42, "LoRa 433 MHz\nSF9 \u00b7 125 kHz", fc=LIGHT, ec=TEAL, fs=6.6, lw=0.6)
-box(ax, hx + 0.20, hy + 0.06, hw - 0.40, 0.30, "SSD1306 OLED", fc=LIGHT, ec=GRAY, fs=6.4, lw=0.6)
-# antenna
-ax_x = hx + hw - 0.30
-line(ax, [ax_x, ax_x], [hy + hh, hy + hh + 0.12], lw=0.8)
-line(ax, [ax_x - 0.06, ax_x, ax_x + 0.06], [hy + hh + 0.22, hy + hh + 0.12, hy + hh + 0.22], lw=0.8)
-ax.text(ax_x - 0.1, hy + hh + 0.13, "ANT", fontsize=6, ha="right", va="center", color=GRAY)
-
-# left pins
-lp = {"IO41": 2.74, "IO42": 2.54, "3V3": 2.10, "5V": 1.84, "GND": 1.58}
-for k, yy in lp.items():
-    line(ax, [hx - 0.20, hx], [yy, yy], lw=0.7)
-    ax.text(hx + 0.05, yy, k, fontsize=6.3, va="center")
-line(ax, [sda_x, sda_x], [(t1 + b1) / 2 + 0.06, lp["IO41"]], c=NAVY)
-line(ax, [sda_x, hx - 0.20], [lp["IO41"]] * 2, c=NAVY)
-line(ax, [sda_x, sda_x], [(t2 + b2) / 2 + 0.06, (t1 + b1) / 2 + 0.06], c=NAVY)
-line(ax, [scl_x, scl_x], [(t1 + b1) / 2 - 0.06, lp["IO42"]], c=MAROON)
-line(ax, [scl_x, hx - 0.20], [lp["IO42"]] * 2, c=MAROON)
-line(ax, [scl_x, scl_x], [(t2 + b2) / 2 - 0.06, (t1 + b1) / 2 - 0.06], c=MAROON)
-ax.text(3.17, (t1+b1)/2+0.0+0.62, "I\u00b2C bus", fontsize=6.2, ha="center", color=GRAY)
-netlabel(hx - 0.20, lp["3V3"], "+3V3", side="l"); netlabel(hx - 0.20, lp["5V"], "+5 V", side="l")
-gnd(ax, hx - 0.20, lp["GND"] - 0.0)
-# right pins
-rp = {"IO47": 2.92, "IO48": 2.50, "IO26": 2.04, "IO7": 1.82}
-for k, yy in rp.items():
-    line(ax, [hx + hw, hx + hw + 0.20], [yy, yy], lw=0.7)
-    ax.text(hx + hw - 0.05, yy, k, fontsize=6.3, va="center", ha="right")
-
-# right peripherals
-px = 5.80; pw = 1.28
-box(ax, px, 2.77, pw, 0.30, "DHT22 \u00b7 1-wire \u00b7 3V3", fc=LIGHT, ec=NAVY, fs=6.6, lw=0.6)
-line(ax, [hx + hw + 0.20, px], [rp["IO47"]] * 2)
-box(ax, px, 2.35, pw, 0.30, "SW-420 \u00b7 pulse \u00b7 3V3", fc=LIGHT, ec=NAVY, fs=6.6, lw=0.6)
-line(ax, [hx + hw + 0.20, px], [rp["IO48"]] * 2)
-box(ax, px, 1.15, pw, 1.00, fc=LIGHT, ec=NAVY, lw=0.6)
-ax.text(px + pw / 2, 2.03, "GP2Y1010AU0F", ha="center", fontsize=6.8, fontweight="bold", color=NAVY)
-ax.text(px + 0.06, 1.82, "pin 3  LED", fontsize=6.0, va="center")
-ax.text(px + 0.06, 1.62, "pin 5  Vo", fontsize=6.0, va="center")
-line(ax, [hx + hw + 0.20, px], [rp["IO26"]] * 2)
-line(ax, [hx + hw + 0.20, px], [rp["IO7"]] * 2)
-ax.text(px - 0.06, rp["IO26"] + 0.06, "LED trigger", fontsize=5.6, ha="right", color=GRAY)
-ax.text(px - 0.06, rp["IO7"] - 0.09, "analog out", fontsize=5.6, ha="right", color=GRAY)
-# V-LED network (150 ohm + 220 uF)
-ax.text(px + 0.06, 1.42, "pin 1  V-LED", fontsize=6.0, va="center")
-line(ax, [px + 0.78, px + 0.88], [1.42, 1.42])
-resistor(ax, px + 1.01, 1.42, w=0.26, text="")
-ax.text(px + 1.01, 1.51, "150 \u03a9", fontsize=5.6, ha="center", va="bottom", color=GRAY)
-ax.text(px + 0.06, 1.23, "+5 V via 150 \u03a9; 220 \u00b5F to GND", fontsize=5.4, va="center", color=GRAY)
-
-# power block
-box(ax, 0.05, 0.12, 1.60, 0.42, "18650 shield V8\n2\u00d718650 \u00b7 5 V", fc=LIGHT, ec=MAROON, fs=6.8, lw=0.7)
-line(ax, [1.65, 2.05], [0.40, 0.40], c=MAROON); ax.text(2.09, 0.40, "+5 V rail: gas heaters, Heltec 5V, dust Vcc", fontsize=6.2, va="center")
-line(ax, [1.65, 2.05], [0.26, 0.26], c=INK); ax.text(2.09, 0.26, "Common ground", fontsize=6.2, va="center")
-
-# divider legend
-box(ax, 5.30, 0.04, 1.80, 0.80, fc="white", ec=MID, lw=0.6, r=0.04, z=0.4)
-ax.text(5.38, 0.74, "\u00f72 block (seven channels)", fontsize=6.4, fontweight="bold", va="center")
-yb = 0.50
-ax.text(5.38, yb, "AO", fontsize=5.8, va="center")
-line(ax, [5.55, 5.72], [yb, yb]); resistor(ax, 5.85, yb, w=0.26)
-line(ax, [5.98, 6.28], [yb, yb]); ax.plot([6.28], [yb], "o", ms=1.8, c=INK, zorder=4)
-line(ax, [6.28, 6.28], [yb, yb - 0.06]); resistor(ax, 6.28, yb - 0.11, w=0.10, h=0.07, vertical=True)
-gnd(ax, 6.28, yb - 0.17)
-line(ax, [6.28, 6.50], [yb, yb]); ax.text(6.53, yb, "ADC", fontsize=5.8, va="center")
-ax.text(5.85, yb + 0.09, "10 k\u03a9", fontsize=5.6, ha="center", color=GRAY)
-ax.text(6.36, yb - 0.11, "10 k\u03a9", fontsize=5.6, ha="left", va="center", color=GRAY)
-ax.text(6.98, 0.12, r"$V_{\rm ADC}=V_{\rm AO}/2$", fontsize=6.2, ha="right", va="center")
-
-fig.savefig(__file__.rsplit("figsrc", 1)[0] + "figures/fig1-circuit.pdf")
-fig.savefig("C:/Users/Supratik/AppData/Local/Temp/claude/s/439649612186/scratchpad/fig/new1.png", dpi=170)
+if __name__ == "__main__":
+    draw()

@@ -1,0 +1,124 @@
+{
+  "reference_sha256": "fe11fe5577107346151eaa73d87dc5e7813b7a6d95c9f43e57942c6eb772e0e4",
+  "pi_forwarder": {
+    "fixed_before_rssi": "Malformed or duplicate serial field",
+    "fixed_with_example_rssi": "Malformed or duplicate serial field",
+    "tag_with_rssi": "Malformed or duplicate serial field",
+    "named_control": "accepted"
+  },
+  "example_mq4_volts": 3.8,
+  "grids": {
+    "ch4": {
+      "documented_ppm": [
+        200,
+        10000
+      ],
+      "pi_starting_values_ppm": [
+        5000,
+        10000
+      ],
+      "service_first_warning_and_critical_grid_points": [
+        1100,
+        5000
+      ],
+      "excluded_below_ppm": [
+        0,
+        100
+      ],
+      "complete": {
+        "points": 101,
+        "display": {
+          "none": 11,
+          "warning": 39,
+          "critical": 51
+        },
+        "flags": 90,
+        "model_higher_ppm": []
+      },
+      "within_documented_range": {
+        "points": 99,
+        "display": {
+          "none": 9,
+          "warning": 39,
+          "critical": 51
+        },
+        "flags": 90,
+        "model_higher_ppm": []
+      }
+    },
+    "co": {
+      "documented_ppm": [
+        20,
+        2000
+      ],
+      "pi_starting_values_ppm": [
+        35,
+        100
+      ],
+      "service_first_warning_and_critical_grid_points": [
+        25,
+        50
+      ],
+      "excluded_below_ppm": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19
+      ],
+      "complete": {
+        "points": 101,
+        "display": {
+          "none": 19,
+          "warning": 28,
+          "critical": 54
+        },
+        "flags": 0,
+        "model_higher_ppm": [
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          47,
+          48,
+          49
+        ]
+      },
+      "within_documented_range": {
+        "points": 81,
+        "display": {
+          "warning": 27,
+          "critical": 54
+        },
+        "flags": 0,
+        "model_higher_ppm": [
+          20,
+          21,
+          22,
+          23,
+          24,
+          47,
+          48,
+          49
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,87 @@
+{
+  "loaded": [
+    "severity_ch4",
+    "severity_co",
+    "severity_co2",
+    "severity_h2",
+    "severity_h2s",
+    "multi_gas_detector",
+    "co2_hazard",
+    "nh3_hazard",
+    "smoke_env_hazard",
+    "mine_baseline_iforest",
+    "mq4_gas_classification",
+    "part1_warmup",
+    "env_iforest",
+    "env_occupancy",
+    "ultra_2",
+    "ultra_4",
+    "ultra_24",
+    "env_uci",
+    "shock",
+    "wall_motion"
+  ],
+  "multigas": {
+    "epochs": 50,
+    "pos_weight": null,
+    "inputs": 8,
+    "outputs": 8,
+    "batch": 256,
+    "learning_rate": 0.002
+  },
+  "baseline_normal": 0.989540964555491,
+  "ammonia": 0.9886333333333334,
+  "gas_array": 0.7737100737100737,
+  "ultra_2": {
+    "estimator": "DecisionTreeClassifier",
+    "accuracy": 1.0,
+    "rows": 1092
+  },
+  "ultra_4": {
+    "estimator": "DecisionTreeClassifier",
+    "accuracy": 1.0,
+    "rows": 1092
+  },
+  "ultra_24": {
+    "estimator": "GradientBoostingClassifier",
+    "accuracy": 0.9954212454212454,
+    "rows": 1092
+  },
+  "occupancy_test": 0.9711069418386492,
+  "occupancy_test2": 0.9680065627563577,
+  "iot_telemetry": {
+    "rows": 405184,
+    "agreement": 0.9337510859263939,
+    "anomaly_f1": 0.5756114527833552,
+    "flagged": 40449
+  },
+  "log_temp": {
+    "rows": 336,
+    "agreement": 0.6755952380952381,
+    "anomaly_f1": 0.8063943161634103,
+    "flagged": 336
+  },
+  "context": {
+    "segment": "seg_gas_main",
+    "profile": {
+      "gas_hazards": 500,
+      "vibration_hazards": 0,
+      "env_anomalies": 0
+    },
+    "summary": [
+      "EKG segment seg_gas_main risk profile: active hazards count=0",
+      "Gas anomalies: 0, Vibration events: 0"
+    ],
+    "retrieval": {
+      "query": "methane gas sensor calibration",
+      "sources": [
+        "gas_safety.md",
+        "sensor_diagnostics.md"
+      ]
+    },
+    "baseline_updates_when_blocked": [
+      true,
+      false
+    ]
+  }
+}

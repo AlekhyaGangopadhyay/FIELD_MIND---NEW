@@ -1,0 +1,97 @@
+{
+  "head_at_audit": "a04a41d38eae7032c0b778e41012cbf43010c0e9",
+  "part1": {
+    "rows": 1815,
+    "start": "2023-03-20 16:55:46",
+    "end": "2023-03-20 20:13:09",
+    "warmup": 94,
+    "steady": 1721,
+    "steady_complete": 1669,
+    "steady_interpolated": 1721,
+    "missing": {
+      "air_quality": 2,
+      "smoke": 34,
+      "alcohol": 3,
+      "flamable_gas": 36,
+      "MQ136_raw": 35,
+      "MQ7_raw": 35,
+      "t": 49,
+      "h": 48
+    },
+    "interval_seconds": {
+      "7": 768,
+      "6": 1018,
+      "13": 23,
+      "12": 5
+    },
+    "elapsed_seconds": 11843,
+    "mean_seconds": 6.528665931642778,
+    "gap_analysis": {
+      "6": {
+        "positive_gaps": 796,
+        "seconds": 959,
+        "fraction": 0.08097610402769569
+      },
+      "7": {
+        "positive_gaps": 28,
+        "seconds": 163,
+        "fraction": 0.01376340454276788
+      },
+      "10": {
+        "positive_gaps": 28,
+        "seconds": 79,
+        "fraction": 0.006670607109685046
+      },
+      "15": {
+        "positive_gaps": 0,
+        "seconds": 0,
+        "fraction": 0.0
+      }
+    }
+  },
+  "part2": {
+    "CH4/L1": 10000,
+    "CH4/L2": 10000,
+    "CH4/L3": 10000,
+    "CO/L1": 10000,
+    "CO/L2": 10000,
+    "CO/L3": 10000,
+    "CO2/L1": 10000,
+    "CO2/L2": 10000,
+    "CO2/L3": 10000,
+    "H2/L1": 10000,
+    "H2/L2": 10000,
+    "H2/L3": 10000
+  },
+  "index": {
+    "dim": 384,
+    "count": 762,
+    "unique_text": 667
+  },
+  "sha256": {
+    "expedition_knowledge_graph/data/mine_graph.json": "785bd486525a8844fb33738d50b2c77e99ff0ddc654294305fd155d4470da976",
+    "faiss_rag/data/chunks_metadata.json": "ee79589313b530001e7b415dc663df0407f03aec79753140350b5b439d0dd98a",
+    "faiss_rag/data/faiss_index.bin": "bcc6a7a34cd574adbc5a530dc9dcb311e23985376432011f856d78570b5c6526",
+    "gas_sensors/data/mine_part1_clean.csv": "bbe3b7d924ce830176fbe05eddb457b8ece90856b28761485f4314692c60d80c",
+    "gas_sensors/data/mine_part2_bands.csv": "c6f0eab054dc90d91567a2a43bdca34b4d8d25d855972d88e4a9f7ee101adc6d",
+    "gas_sensors/data/mine_part2_ch4_balanced_cgan_corrected.csv": "96f47ed32df8fe1eaf5e03cdb186cf4815c8c82a594d86aaea5e061c61371e6d",
+    "gas_sensors/data/mine_part2_co2_balanced_cgan_corrected.csv": "834ae22817429d4a4c0848086f791c71dda378cac0515558504ab652b257c519",
+    "gas_sensors/data/mine_part2_co_balanced_cgan_corrected.csv": "a5f41ae55b740ab1b0f7bf58fee1b1d6537cadd07303b6f017afb85f396d2ed9",
+    "gas_sensors/data/mine_part2_h2_balanced_cgan_corrected.csv": "956c530aa5430f427b85873d579496a5141891194459c8829a1af4d6d181bea4",
+    "gas_sensors/data/mine_part2_h2s_balanced_cgan_corrected.csv": "ce35ea82946cdcf956d3601992449280b5e5d02ac90f172f55d03da348494832",
+    "gas_sensors/data/mine_part2_h2s_bands.csv": "4302fbf16e986bfafedc53a970db1360b314f46d52ae70bb755c42fb6441e8e6",
+    "gas_sensors/data/multi_gas_detector_real_v2.csv": "42d474f5394e8c594d3465e49623d79bb485a7e99537372dbbbe1de743e2fcee",
+    "gas_sensors/models/co2_hazard.joblib": "7cdd61aa8e29641ca908f2d495439d4848f9244365ca6ff40379b313363a30bc",
+    "gas_sensors/models/mine_baseline_iforest.joblib": "92fbc1d57ef9f84af82ef3be61f2e14e71441d99d4601c202a371d511aaeff5a",
+    "gas_sensors/models/mq4_gas_classifier.joblib": "99e964f9444b4026cd81cfd6df252aa5ee29b456ca85279e1541f69b5dd1bdff",
+    "gas_sensors/models/multi_gas_detector.joblib": "df1c4997b660db677c7af0ff2d5f7e20d58f3d425e272fa661741a1896293b94",
+    "gas_sensors/models/nh3_hazard.joblib": "adafd9dd32391e0f5e142e1eff974efdf5fb311c0b51dc57810022e22f931196",
+    "gas_sensors/models/part1_warmup_dl_best.joblib": "147fa8631968d88f947f1badf2eb1224becd513ecb60ac2f5354cf21231630b4",
+    "gas_sensors/models/severity_ch4.joblib": "394dcb178d2dae2392c3fa4c0fc6fc862d3ee26b301f2514a7689555f3f7d2b5",
+    "gas_sensors/models/severity_co.joblib": "58b20ce7a886491cbfc835f8229a0e2ef49370e7f60c3aee863c7909a5bbaad3",
+    "gas_sensors/models/severity_co2.joblib": "af549631e1e618bf0386bfaf7269524fceb6ac2570c624010890f41bc1e337cc",
+    "gas_sensors/models/severity_h2.joblib": "fee6f6990f3edeeb2312398d8765e1f9f3ae596a8fbf588337300dfc2c10e80d",
+    "gas_sensors/models/severity_h2s.joblib": "cbf7e4e7ba881cd7a845d8d1d45922f2dfc9f53ed32c9f652d28dcea1a00f55b",
+    "gas_sensors/models/smoke_env_hazard.joblib": "9a75e73a736addfed5d065f246dc1f0f3258e19add6074a0c6550ef05bd3cf54"
+  }
+}

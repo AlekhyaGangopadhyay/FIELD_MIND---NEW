@@ -1,0 +1,360 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{amsmath,booktabs,tikz,url}
+\renewcommand{\ttdefault}{cmtt}
+\usetikzlibrary{arrows.meta}
+\definecolor{ink}{RGB}{29,58,83}
+\definecolor{pine}{RGB}{0,102,100}
+\definecolor{rust}{RGB}{164,66,22}
+\newcommand{\ch}{\ensuremath{\mathrm{CH}_4}}
+\newcommand{\cdio}{\ensuremath{\mathrm{CO}_2}}
+\newcommand{\hyd}{\ensuremath{\mathrm{H}_2}}
+\newcommand{\sulf}{\ensuremath{\mathrm{H}_2\mathrm{S}}}
+\newcommand{\amm}{\ensuremath{\mathrm{NH}_3}}
+\newcommand{\FH}{FIELD-MIND}
+\newcommand{\rows}{\renewcommand{\arraystretch}{1.12}}
+\begin{document}
+\ifdefined\pdfinfo
+\pdfinfo{/Title (FIELD-MIND: Offline Multimodal Monitoring and Alarm Reconciliation for Underground Mines) /Author (Amit Raj, Sishir Gope, Supratik Bhowal, and Alekhya Gangopadhyay)}
+\fi
+\title{FIELD-MIND: Offline Multimodal Monitoring and\\ Alarm Reconciliation for Underground Mines}
+% Provisional student order from the project proposal. Confirm authorship before submission.
+\author{\IEEEauthorblockN{Amit Raj, Sishir Gope, Supratik Bhowal, and Alekhya Gangopadhyay}
+\IEEEauthorblockA{\textit{Institute of Engineering and Management, Kolkata, India}}}
+\maketitle
+
+\begin{abstract}
+A classifier can score well on reference data yet never change state over a sensor's usable range. We study this mismatch in FIELD-MIND, an offline prototype combining radio telemetry, local inference, deterministic alarms, and a retrieval-assisted language model. Three-leaf decision trees outperform the stored neural networks in accuracy on five reconstructed gas severity splits. For carbon monoxide, the stored network recognizes 96.22\% of high-class records versus 85.30\% for the tree, but produces 1,174 versus 66 false high classifications. An eight-output presence detector classifies 98.81\% of individual labels correctly and matches all labels on 90.78\% of rows. In a software sweep across the documented methane sensor range, the stored network returns its lowest class on all 101 inputs. With text generation disabled, the display retains all 90 rule alerts. These experiments demonstrate alarm reconciliation on augmented data and simulated packets. Field performance and calibration remain unverified.
+\end{abstract}
+
+\begin{IEEEkeywords}
+underground mining, edge computing, gas sensing, LoRa, anomaly detection, retrieval-augmented generation
+\end{IEEEkeywords}
+
+\section{Introduction}
+At 6,000 parts per million (ppm) of methane, a neural classifier returns its lowest severity while a rule in the same monitor raises a critical alert. Both follow their specifications. Which evidence reaches the operator when sensor range, training targets, and alarm policy disagree?
+
+Underground radio monitoring already has a substantial experimental basis. Ray Chowdhury \emph{et al.} combine methane, carbon monoxide, temperature, and humidity in a mine environment safety index with LoRa transport \cite{ray}. Kumar \emph{et al.} describe underground transmission of a wider gas panel and environmental measurements \cite{kumar}. Branch measures propagation at 915~MHz in an underground gold mine, including paths around corners \cite{branch}. Those results motivate testing each radio installation in its own geometry and frequency band. They provide no range estimate for our 433~MHz link.
+
+We study alarm reconciliation in \FH{}, a local monitoring system that exposes readings, model outputs, and rule decisions separately. Our contributions are a hardware design combining periodic observations with event-driven vibration reports, a method for retaining conflicting alarms independently of language generation, and a comparison of learned and deterministic boundaries over both reference data and the documented methane range. All thresholds here are prototype settings without regulatory or operational authority.
+
+\section{Instrumentation and System Architecture}
+\subsection{Acquisition and the Gateway}
+The fixed node in Fig.~\ref{fig:path} uses a Heltec WiFi LoRa 32 V3 with an ESP32-S3 and SX1262 radio. Two ADS1115 converters digitize signals from six MQ modules (2, 3, 4, 7, 135, and 136) and an MG811 through equal-resistance dividers. A DHT22 measures temperature and relative humidity (RH), a pulsed GP2Y1010AU0F senses dust, and an SW-420 counts disturbances. Sensor heaters dominate the estimated load of 1.35~A at 5~V (6.8~W). Runtime on the two-cell 18650 shield remains unmeasured.
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\footnotesize,
+box/.style={draw=ink,rounded corners=2pt,align=center,minimum height=1.04cm,
+fill=ink!5,text width=3.22cm,inner sep=3pt},
+logic/.style={box,draw=pine,fill=pine!5},future/.style={box,dashed,draw=rust,fill=rust!4},
+link/.style={-{Stealth[length=1.8mm]},line width=.65pt,draw=ink}]
+\node[box] (fixed) at (0,0) {\textbf{Fixed instrument}\\7 gas channels, dust,\\temperature, RH, shock};
+\node[future] (tag) at (0,-1.65) {\textbf{Portable tag}\\Wake on shock, sequence ID,\\battery and pulse count};
+\node[box] (rx) at (4.58,0) {\textbf{LoRa gateway}\\433 MHz, SF9, CRC\\Receive and append RSSI};
+\node[box] (pi) at (9.14,0) {\textbf{Raspberry Pi}\\Serial logging, SQLite,\\local dashboard};
+\node[future] (adapt) at (13.72,0) {\textbf{Interface to verify}\\Packet decoding, scaling,\\per-node calibration};
+\node[logic] (hub) at (13.72,-1.65) {\textbf{Inference service}\\Freshness, feature checks,\\models and rules};
+\node[logic] (frame) at (9.14,-1.65) {\textbf{Shared snapshot}\\Readings, alarms, conflicts,\\missing channels};
+\node[logic] (hmi) at (4.58,-1.65) {\textbf{Operator displays}\\Local touchscreen and\\industrial matrix};
+\node[box] (kb) at (13.72,-3.3) {\textbf{Local evidence}\\FAISS passages and\\optional site graph};
+\node[box] (llm) at (9.14,-3.3) {\textbf{Separate worker}\\Qwen2.5-7B-Instruct\\Q4\_K\_M GGUF};
+\draw[link] (fixed)--node[above]{LoRa}(rx);
+\draw[link,dashed] (tag.east)--++(.51,0)|-([yshift=-.29cm]rx.west);
+\draw[link] (rx)--node[above]{USB}(pi);
+\draw[link,dashed] (pi)--(adapt);
+\draw[link,dashed] (adapt)--(hub);
+\draw[link] (hub)--(frame);
+\draw[link] (frame)--(hmi);
+\draw[link] (frame)--(llm);
+\draw[link] (kb)--(llm);
+\draw[link] (llm.west)-|node[pos=.35,below]{Optional explanation}(hmi.south);
+\end{tikzpicture}
+\caption{The radio prototype and software services. Dashed paths still require integration tests. Both displays receive alarms independently of generation.}
+\label{fig:path}
+\end{figure*}
+
+A second Heltec receives the node identifier and readings, appends received signal strength (RSSI), and forwards a line over USB at 115,200 baud. LoRa uses spreading factor 9, 125~kHz bandwidth, coding rate 4/7, cyclic redundancy checking, and 10~dBm power. The hardware log reports packets every 3--4~s at the Pi. Fixed-node packets lack sequence numbers for measuring loss.
+
+In the portable tag, a XIAO ESP32-C3 wakes on an SW-420 interrupt, counts pulses for 2~s, and sends three copies through a Ra-02 (SX1278) radio. The receiver can discard duplicates using tag and sequence identifiers. A 30~s suppression interval limits repeated transmissions but merges closely spaced events. Five-minute heartbeats carry battery state. Only simulated tag reception is documented. Neither switch measures peak particle velocity (PPV). The pending PCB layout differs from the firmware channel order.
+
+\subsection{From Electrical Values to Named Observations}
+The logger accepts positional radio fields. The Pi forwarder accepts named fields or JSON and sends timestamped observations over a local HTTP interface. A decoder must map the packet layout, divider ratio, voltage scale, and sensor identity before the newer board can use the earlier calibration code. A nominal 16-bit converter count cannot be substituted directly into a conversion that expects millivolts or a 10-bit code.
+
+For compatible resistive channels, the calibration routine implements
+\begin{equation}
+ R_s=R_L(5-V)/V,\qquad
+ \hat c=a\left[R_s/(f(T,H)R_0)\right]^b ,
+ \label{eq:cal}
+\end{equation}
+where $V$ is the reconstructed voltage, $R_L$ is the load resistance, $R_0$ is a channel-specific node reference, and $a,b$ are curve coefficients. The correction $f$ clips $1-0.005(T-20)-0.002(H-65)$ to $[0.1,5]$ for temperature $T$ in degrees Celsius and relative humidity $H$ in percent. Direct concentration readings take precedence. Missing references or environmental inputs prevent conversion. These equations describe the software assumptions and require calibration against reference instruments.
+
+The hardware record places the MQ-4 ceiling at 1\% methane by volume, equivalent to 10,000~ppm. It describes the continuously heated MQ-7 as a trend channel. The dust voltage lacks particle-size discrimination. Consequently, it cannot establish a calibrated PM$_{2.5}$ measurement. The fixed board also lacks independent channels for every input of the eight-gas model. These constraints determine which predictions a packet can legitimately support.
+
+\subsection{Live Processing and Alarm Reconciliation}
+The live service tracks up to 128 tunnel--node pairs. A single observation updates one pair. A batch replaces the set. The service accepts an identical retry without rescoring and rejects older, future, or expired samples. The default lifetime is 6~s. Displays distinguish missing inputs and inference failures from low readings. A separate worker handles text generation. The interface marks answers as historical when sample identities or timestamps change.
+
+For each channel $j$, the display merges rule, model, and upstream alerts by retaining the highest priority,
+\begin{equation}
+ A_j=\max_{\prec}\{a_{jk}:k\text{ supplied a valid alert}\}.
+ \label{eq:alarm}
+\end{equation}
+The order from highest to lowest is critical, danger, fault, warning, and review. An empty set leaves the channel without an alert. Missing required inputs also generate a separate fault. The hub marks a disagreement when a low gas class accompanies a warning or stronger hazard, or a middle class accompanies a critical alert. An 800$\times$480 touchscreen and an industrial matrix share the snapshot. Generated text has no input to (\ref{eq:alarm}).
+
+\section{Data Provenance and Synthesis}
+\subsection{Sensor Logs and Concentration References}
+Table~\ref{tab:data} separates data sources by what each can establish. Part~1 is a single ESP32 session on March 20, 2023, lasting 3~h 17~min 23~s. Parsing recovers 1,815 of 1,832 records. Six electrical signals accompany temperature and humidity. The converter preserves two ambiguous serial labels, \texttt{h2} and \texttt{flame}, as raw MQ-136 and MQ-7 channels. The mean interval is 6.53~s. At lifetime $\tau$, instantaneous delivery would leave stale time $\sum_i\max(0,\Delta t_i-\tau)$. For $\tau=6$~s, 796 gaps contribute 959 of 11,843~s (8.10\%). At 15~s this falls to zero, at the cost of slower outage detection. This calculation measures cadence mismatch, independent of radio loss. Elapsed time below 600~s marks 94 warm-up records. Of 1,721 later records, 1,669 are complete. Interpolation over up to three missing values restores all 1,721 for baseline fitting. Independent gas assays are unavailable. A startup classifier can therefore exploit the thermal trajectory of a single session.
+
+\begin{table}[t]
+\caption{Principal data sources and their roles}
+\label{tab:data}
+\centering\footnotesize\rows
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrl@{}}
+\toprule
+Source or derived table & Rows & Evaluation unit\\
+\midrule
+Part 1, cleaned & 1,815 & One node session\\
+Part 1, balanced & 3,442 & Warm-up vs.\ steady\\
+Part 2, four gases & 120,000 & Banded references\\
+Air and \sulf{} subset & 30,000 & Sampled references\\
+Corrected severity & $5\times60{,}000$ & Source plus generated\\
+Poultry \amm{} & 336 & Seed for 60,000 rows\\
+Physics simulation & 50,000 & One-second samples\\
+Composite replay & 30,000 & Recombined channels\\
+Eight-gas presence & 50,000 & Eight labels per row\\
+Gas sensor drift & 13,910 & Ten batches\\
+IoT environmental & 405,184 & Cleaned telemetry\\
+Pi temperature log & 336 & Transfer check\\
+Office occupancy & 20,560 & Three partitions\\
+Wall following & 5,456 & Three views per case\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+Part~2 contains four sheets for \ch{}, CO, \cdio{}, and \hyd{}. Each sheet contains 10,000 values in each of three bands. The loader multiplies numerical volume percentages by $10^4$ to obtain ppm. The ingestion notes describe measurements, while the retraining guide infers sampling from the nearly uniform bands. No time key, co-located instrument identifier, or reference trace resolves this conflict. We treat these as concentration references of uncertain origin. Joining them to Part~1 would manufacture a pairing between voltage and concentration.
+
+For \sulf{}, preprocessing selects air and hydrogen sulfide records from Hussain's four-sensor experiment \cite{hussain}, excludes methyl mercaptan, and samples 10,000 rows per class. The input is the reference concentration itself. For \amm{}, 179 of 336 poultry records meet the project's 25~ppm label boundary. The generator expands both classes to 30,000 each. Its 16-dimensional noise input, clipping, and perturbation of 5\% of generated values introduce variation around a boundary defined on a small, different domain.
+
+\subsection{Simulation, Replay, and Conditional Generation}
+The physics simulator combines a plume background, decaying blast events, environmental cycles, drift, and noise at one-second intervals. It labels the union of methane, CO, \sulf{}, \cdio{}, and dust exceedances. The smoke/environment model uses only dust, temperature, and humidity to predict that composite target. A separate replay script shuffles Part~2 methane, cycles through steady Part~1 weather readings and simulates background channels. It supports exercising an agent over time, but its timestamps do not reconstruct a mine event.
+
+The augmentation script generates surrogate observations from concentration $c_i$ and a shuffled interfering gas $q_i$,
+\begin{align}
+ d_i &= \textstyle\sum_{k\le i}\eta_k,\\
+ x_i &= \left[c_i(1+\epsilon_i)(1+d_i)
+ (1+0.05\sin(2\pi i/1200))+\beta q_i\right]_+ ,
+ \label{eq:noise}
+\end{align}
+where $[\cdot]_+$ clips at zero and independent zero-mean Gaussian terms $\epsilon_i$ and $\eta_i$ have standard deviations 0.02 and $10^{-4}$. For CO and \cdio{}, $\beta$ is 0.0005 for methane interference and 0.001 for CO interference, respectively. The cycle follows row index. The stored CO and \cdio{} source portions match these augmented tables. The methane and hydrogen generator scripts instead perturb original bands with Gaussian noise of 100 and 50~ppm standard deviation, respectively. This distinction affects the interpretation of model accuracy across gases.
+
+Following conditional adversarial generation \cite{cgan}, the severity scripts condition a generator $G(z,y)$ and discriminator $D(x,y)$ on a one-hot band $y$. The generator concatenates a 32-dimensional Gaussian vector with the condition and uses hidden widths 128, 256, and 128 with batch normalization and leaky rectifiers. The discriminator uses widths 128, 128, and 64 with dropout. Training alternates binary cross-entropy updates for 60 epochs with Adam, learning rate $2\times10^{-4}$, and batches of 256. The scripts constrain generated concentrations by band and reconstruct dependent columns. For the four workbook gases they regenerate the noisy input from the generated concentration and a noise scale estimated on the source rows. This postprocessing limits what can be attributed to the generator alone.
+
+Each severity table appends 30,000 generated records to 30,000 source records. Balancing targets the original bands. The corrected target uses two gas-specific cutoffs $l,u$,
+\begin{equation}
+ y(c)=\mathbf{1}[c\geq l]+\mathbf{1}[c\geq u] .
+ \label{eq:labels}
+\end{equation}
+Table~\ref{tab:counts} shows the resulting imbalance. Of the 120,000 original workbook rows, 41,369 change labels under (\ref{eq:labels}). The training scripts read the corrected files. Recreating them from the generator outputs requires this additional relabeling step.
+
+\begin{table}[t]
+\caption{Corrected class counts and source--generated separation}
+\label{tab:counts}
+\centering\footnotesize\rows
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\toprule
+Gas & $(l,u)$ in ppm & Low & Middle & High & $D_{\rm KS}$\\
+\midrule
+\ch{} & 10,000 / 15,000 & 15,620 & 10,278 & 34,102 & .113\\
+CO & 25 / 50 & 13,099 & 23,199 & 23,702 & .118\\
+\cdio{} & 1,000 / 4,000 & 38,453 & 13,058 & 8,489 & .090\\
+\hyd{} & 4,000 / 20,000 & 4,953 & 21,083 & 33,964 & .064\\
+\sulf{} & 10 / 20 & 20,030 & 20,000 & 19,970 & .278\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+To quantify marginal changes we compute the two-sample Kolmogorov--Smirnov distance $D_{\rm KS}=\sup_c|F_{\rm src}(c)-F_{\rm gen}(c)|$ on the reference ppm columns. The largest separation occurs for \sulf{}. Even a small distance cannot establish time dependence, cross-channel fidelity, or additional independent exposures. A separate conditional generator balances Part~1 warm-up to 1,721 examples per class, reconstructing sensor values and resampling timing metadata. Synthetic timestamps cannot supply evidence of generalization across power cycles.
+
+\section{Models and Decision Support}
+\subsection{Gas Models}
+The live service loaded 18 predictors (12 gas, three environmental, three steering) and two deterministic structural monitors. Five independent severity networks each receive one standardized scalar. Hidden widths are 128, 256, 128, and 64, with Gaussian error linear units, batch normalization and 0.1 dropout in the first three blocks. The current trainer uses three-class cross-entropy, AdamW with initial learning rate 0.002 and weight decay $10^{-4}$, cosine annealing, and 50 epochs of 256-row batches. For four gases the input is $x$ and the label uses $c$. For \sulf{}, both use $c$, making a direct rule exact by construction.
+
+The multilabel network processes \ch{}, CO, \cdio{}, \hyd{}, \sulf{}, \amm{}, liquefied petroleum gas (LPG), and compressed natural gas (CNG). Layer normalization and sigmoid linear units follow hidden layers of widths 128, 256, and 128. Eight sigmoid outputs use a 0.5 cutoff. Live inference requires all eight concentrations. The saved estimator records 50 epochs and no positive-class weights. The current trainer defaults to 40 epochs and weights positive terms by $\sqrt{n_j^-/n_j^+}$ using training counts. The dataset's origin is incompletely documented. We found 66 rows with at least one negative concentration and identical LPG and CNG targets in all 50,000 rows. We retain them to reproduce the benchmark.
+
+Three binary networks address \amm{}, early \cdio{} alerts, and the simulated environmental target. The remaining models are a layer-normalized warm-up network, an isolation forest on the eight Part~1 signals, and a soft vote of three support vector machines and two multilayer perceptrons (MLPs). The last model uses 128 features per record from ten batches consistent with the UCI gas sensor drift benchmark \cite{drift}. Its local file name refers to MQ-4. The six-class array task cannot establish methane selectivity of an individual MQ-4.
+
+\subsection{Environmental, Structural, and Navigation Models}
+Two isolation forests use nine IoT or 13 office features including temperature, humidity, interactions, humidex, and rolling statistics. The office model adds \cdio{}. A random forest predicts occupancy from 23 office features \cite{office}. The service retains up to 30 samples per node. Occupancy requires either a complete feature vector or raw inputs including light and humidity ratio.
+
+For wall following, the project compares logistic regression, decision trees, random forests, gradient boosting, and an MLP on three views of the SCITOS-G5 traces \cite{wall}. The two- and four-direction summaries select decision trees. The 24-range array selects gradient boosting. The four outputs describe steering decisions. A separate structural monitor retains up to ten distances per node, estimates closing speed and acceleration by finite differences, and treats a drop exceeding 0.8~m in one sample as a possible obstruction. It assigns shock levels at 10 and 50 switch pulses. None of these heuristics has been validated as a predictor of rock failure. Earlier designs describe SEG-Y trace extraction, PPV regression and blast classification. The required fitted blast models are absent from this revision.
+
+\subsection{Agent Experiments and Triggered Reasoning}
+The agent simulator, cross-modal orchestrator, and live service run separately. In the simulator, agents exchange messages with a graph writer and orchestrator on an in-process bus. In two nominal examples the gas agent defaulted a missing smoke input to zero, triggering a dead-sensor flag. The base agent requires two successive confidence values of at least 0.5 for an alert. It buffers up to 200 examples and can refit with at least two classes. Labels may include predictions, and refit scores use the same buffer. The multigas agent publishes presence alerts but disables refitting and has no weight in the fusion rule.
+
+For active sources $i$, the experimental orchestrator computes
+\begin{equation}
+ s=\min\left(1,\sum_i w_i m_i p_i\right),
+ \qquad V(s)=\min(100s,15)-15s ,
+ \label{eq:voi}
+\end{equation}
+where $p_i$ is confidence and severity multiplier $m_i$ ranges from 0.5 to 1.25. Gas, vibration, environment, and navigation weights are 0.35, 0.30, 0.20, and 0.15. The utility gate selects a reasoning state when $V(s)>1.5$, equivalent to $1.5/85<s<0.9$. Scores of 0.9 or more select emergency. Returning to idle requires five successive evaluations below 0.15 and an inactive gate. Transitions publish events without invoking the language model. The heuristic assumes perfect resolution and an uncalibrated probability $s$.
+
+SciSense optionally groups asynchronous samples into one-second windows with averaging and forward fill. Four encoders take 6, 4, 15, and 24 features, respectively, for gas, environment, vibration, and ultrasound. Bounded inputs pass through feed-forward layers, a 4,096-dimensional projection, layer normalization, and unit normalization. Stacking the unit vectors in $Z_t$ gives the similarity matrix and residual
+\begin{equation}
+ C_t=Z_t Z_t^\top,\qquad r_t=\|C_t-B_{t-1}\|_F .
+\end{equation}
+The first frame initializes $B$ even if updates are blocked. Eligible later frames update it with exponential weight 0.1. After five residuals, the threshold is the preceding mean plus three standard deviations over at most 50 values, including flagged residuals. A first-tier hazard or residual excursion changes the orchestrator state. Model swapping is simulated. The projections are randomly initialized and untrained.
+
+\subsection{Local Retrieval and Language Generation}
+The team confirms a Qwen 7B Q4 GGUF file on the Jetson. The 8~GB Orin Nano profile specifies Qwen2.5-7B-Instruct \cite{qwen,gguf} in Q4\_K\_M with \texttt{llama-cpp-python}. The runner requests full GPU layer offload by default. The Pi deployment guide selects a 1,024-token context, below the runner default of 2,048. For live text the output reservation is $\min(256,\lfloor n_{\rm ctx}/4\rfloor)$ tokens and temperature is 0.15. The prompt must accommodate the question and per-node summaries first. Optional evidence is added only while it fits.
+
+Retrieval-augmented generation \cite{rag} can draw on a site graph and local documents. The demonstration graph has 1,448 nodes and 1,706 edges and is excluded from live operation by default. In a replay, the graph query returned 500 gas hazards for one segment. The assistant read mismatched field names and passed zero to the prompt builder. This defect affects optional historical evidence. The display computes alarms independently.
+
+The local \texttt{all-MiniLM-L6-v2} encoder produces normalized 384-dimensional vectors \cite{sbert}. FAISS uses exact inner-product search \cite{faiss}. The live assistant requests two passages of up to 420 characters each. An offline methane calibration query returned gas safety and sensor diagnostics passages. Of 762 indexed entries, 667 have distinct texts. Six Markdown sources supply guidance. One entry is a generated reflection that can repeat a prior model judgment.
+
+The LangGraph demonstration observes, queries the graph and documents, proposes a hypothesis, recommends an action, and updates the graph. Feedback can add rules. Live requests bypass both LangGraph and the demonstration chat cache. With fresh data, the worker calls the assistant on first receipt, changes in availability, missing inputs, conflicts or alarms, periodic refresh (30~s default), or operator request. Its prompt prohibits entry authorization. Failure yields an unavailable status. Jetson throughput, fine-tuning, and factual reliability remain unverified.
+
+\section{Experimental Design}
+We evaluate revision \texttt{a04a41d} on a Windows CPU host. Companion scripts record file hashes, split sizes, model settings, and confusion matrices. For each corrected gas table we reproduce the script's stratified 75/25 row split with random state 42, giving 45,000 training and 15,000 evaluation rows. We verify the first half of each table against the corresponding source ppm sequence. We then compare four predictors on the same evaluation inputs $x$.
+
+\begin{enumerate}
+\item \emph{Rule} applies (\ref{eq:labels}) to the observed value $x$.
+\item \emph{Tree} fits a Gini decision tree with at most three leaves to the training pairs $(x,y)$ and random state 42.
+\item \emph{Stored} evaluates the serialized MLP without updating its weights or scaler.
+\item \emph{Refit} trains the same architecture from scratch on $(x,y)$ using the current recipe and resetting the PyTorch seed to 42 for each gas.
+\end{enumerate}
+
+We also score the stored MLP on the reference $c$ to check the registry results. All five stored scalers match the mean and population standard deviation of training $c$ to relative tolerance $10^{-10}$. For the four noisy channels these statistics differ from those of $x$. A reference-input score therefore answers a different question from the observation replay.
+
+Accuracy counts correct classes. Macro F1 averages the three class F1 scores equally. High-class recall counts the fraction of $y=2$ rows predicted as 2. To probe calibration sensitivity, we repeat stored inference with $0.9x$ and $1.1x$ while keeping labels fixed. These are controlled gain changes with no assumed probability of occurrence. The row splits follow generation, so the results describe agreement within the available files. They cannot estimate the effect of adding synthetic data on a new mine.
+
+The eight-output experiment uses the unstratified 75/25 split specified by its trainer, also with random state 42. We score individual bits and entire rows separately. Finally, we exercise the live service with the stored models and a deliberately unavailable language worker. Each of 101 logical nodes receives one methane-only observation from 0 to 10,000~ppm in 100~ppm increments. We read the methane prediction, methane alert, and disagreement flag from the touchscreen snapshot. Other required channels remain missing. This test isolates the methane path without inventing normal readings for absent instruments.
+
+\section{Results}
+\subsection{Reference Inputs and Noisy Observations}
+\begin{table}[t]
+\caption{Severity accuracy (\%) on 15,000 rows per gas}
+\label{tab:acc}
+\centering\footnotesize\rows
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\toprule
+& Reference $c$ & \multicolumn{4}{c}{Observation $x$}\\
+\cmidrule(lr){2-2}\cmidrule(l){3-6}
+Gas & Stored & Rule & Tree & Stored & Refit \\
+\midrule
+\ch{} & 99.28 & 99.34 & 99.35 & 99.13 & 99.11 \\
+CO & 88.00 & 89.90 & 90.33 & 84.86 & 87.71 \\
+\cdio{} & 97.42 & 94.14 & 98.69 & 97.42 & 97.53 \\
+\hyd{} & 99.08 & 98.52 & 99.68 & 99.06 & 99.14 \\
+\sulf{} & 99.65 & 100.00 & 99.99 & 99.65 & 99.63 \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+The stored CO network loses 3.14 percentage points when its input changes from $c$ to $x$ (Table~\ref{tab:acc}). The three-leaf tree learns CO splits near 24.67 and 56.34~ppm. Its upper split exceeds the 50~ppm label boundary, shifting errors toward the middle class. On $x$, the tree exceeds the stored network in accuracy for every gas. Refitting on noisy CO observations raises accuracy to 87.71\% but reduces high-class recall to 86.41\%.
+
+\begin{table}[t]
+\caption{Macro F1 and high-class recall (\%) on observations}
+\label{tab:recall}
+\centering\footnotesize\rows
+\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrrrrrrr@{}}
+\toprule
+&\multicolumn{4}{c}{Macro F1}&\multicolumn{4}{c}{High-class recall}\\
+\cmidrule(lr){2-5}\cmidrule(l){6-9}
+Gas & Rule & Tree & Stored & Refit & Rule & Tree & Stored & Refit\\
+\midrule
+\ch{} & 99.09 & 99.11 & 98.78 & 98.74 & 99.62 & 99.68 & 99.26 & 99.18\\
+CO & 90.22 & 90.66 & 84.68 & 87.21 & 91.86 & 85.30 & 96.22 & 86.41\\
+\cdio{} & 92.00 & 98.44 & 96.68 & 96.65 & 87.42 & 99.76 & 100 & 100.00\\
+\hyd{} & 98.23 & 99.56 & 98.52 & 98.80 & 98.10 & 99.99 & 100 & 100.00\\
+\sulf{} & 100 & 99.99 & 99.65 & 99.63 & 100 & 100 & 100 & 100.00\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+The aggregate ranking hides an important trade-off (Table~\ref{tab:recall}). Among 5,925 high CO records, the stored MLP misses 224, the rule misses 482, and the tree misses 871. Among the other 9,075 records they produce 1,174, 526, and 66 false high classifications, respectively. Compared with the tree, the stored MLP recovers 647 more high cases at the cost of 1,108 more false high outputs. Choosing between the two requires explicit consequences for missed events and repeated alerts.
+
+The source and generated rows also differ. On the source portion of the CO test split, the tree achieves 95.59\% and the stored MLP 82.53\%. On the generated portion the corresponding values are 85.20\% and 87.14\%. The ranking reverses. For \sulf{}, 7,591 of 15,000 test inputs occur exactly in training. This overlap and the deterministic target explain why almost perfect \sulf{} scores give little information about detecting gas in a mixture.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[x=.157cm,y=.52cm,font=\footnotesize]
+\foreach \v in {60,70,80,90,100}{
+\draw[black!18] (\v,.6)--(\v,5.45);
+\node[below] at (\v,.6) {\v};}
+\foreach \y/\gas/\low/\base in {5/\ch/85.607/99.261,4/CO/90.16/96.219,3/\cdio/59.189/100,2/\hyd/85.832/100,1/\sulf/81.17/100}{
+\node[left] at (56,\y) {\gas};
+\draw[ink!60,line width=1pt] (\low,\y)--(\base,\y);
+\fill[rust] (\low,\y) circle (2.15pt);
+\fill[pine] (\base,\y) ++(-2pt,-2pt) rectangle ++(4pt,4pt);}
+\node[below] at (80,-.13) {High-class recall (\%)};
+\fill[rust] (60,6) circle (2.15pt);
+\node[right] at (61,6) {Gain 0.9};
+\fill[pine] (80,6) ++(-2pt,-2pt) rectangle ++(4pt,4pt);
+\node[right] at (81,6) {Gain 1.0};
+\end{tikzpicture}
+\caption{Stored networks under a simulated 10\% decrease in input gain. Each pair uses the same high-class rows. The largest change occurs for \cdio{}.}
+\label{fig:gain}
+\end{figure}
+
+Figure~\ref{fig:gain} illustrates sensitivity to scaling. For \cdio{}, multiplying the input by 0.9 reduces recall from 100\% to 59.19\%. At gain 1.1, recall reaches 100\% for four gases and 98.90\% for CO. This asymmetry is consistent with upward crossings of class boundaries. Recall by itself ignores extra false high decisions.
+
+\subsection{Multigas Presence and Auxiliary Tasks}
+Of 100,000 test labels, 98,814 are correct. Of 12,500 rows, 11,348 match exactly. The resulting micro F1 is 97.56\%. Individual F1 scores are 99.60\% for \ch{}, 96.08\% for CO, 95.16\% for \cdio{}, 99.41\% for \hyd{}, 89.36\% for \sulf{}, and 100\% for each of \amm{}, LPG, and CNG. The identical LPG and CNG targets make it impossible to test discrimination between these fuels with this table. Presence also differs from severity. A correctly identified gas can still receive an inappropriate alarm class.
+
+\begin{table}[t]
+\caption{Auxiliary results on task-specific splits}
+\label{tab:aux}
+\centering\footnotesize\rows
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}llr@{}}
+\toprule
+Task & Evaluation & Result (\%)\\
+\midrule
+Part 1 isolation forest & In-sample normal fraction & 98.95\\
+\amm{} binary & 30,000 rows, accuracy & 98.86\\
+\cdio{} binary & 30,000 rows, accuracy & 99.74\\
+Smoke/environment & 3,552 rows, accuracy & 99.86\\
+Gas array ensemble & Batches 9--10, accuracy & 77.37\\
+Office occupancy & Two test sets, accuracy & 97.11 / 96.80\\
+IoT forest & IoT / Pi rule agreement & 93.38 / 67.56\\
+Steering, 2 or 4 & 20\% split, accuracy & 100.00\\
+Steering, 24 & 20\% split, accuracy & 99.54\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+Table~\ref{tab:aux} uses archived binary \cdio{} and smoke scores because random perturbations preceded splitting. We reproduced all other rows. The array ensemble scored 99.47\% in reported eight-fold cross-validation and 77.37\% on 4,070 later observations. Steering selection reused the evaluation split. IoT and Pi agreement use different temperature and humidity thresholds. The forest flagged all 336 Pi records, so 67.56\% equals the fraction flagged by the Pi rule. This score reveals no ability to separate normal and anomalous Pi records.
+
+\subsection{Does the Display Preserve an Alarm?}
+In the methane sweep the stored model returns class zero on all 101 observations. At 0--1,000~ppm the display shows no methane alert on 11 points. It retains warnings at 1,100--4,900~ppm on 39 points and critical alerts at 5,000--10,000~ppm on 51 points. All 90 alerting points carry the disagreement flag. These counts describe software behavior on a grid. They cannot estimate hazard prevalence.
+
+With model checks enabled, 56 of 57 display, receiver, live-service, and utility-gate tests passed on Windows. One Linux terminal test was skipped. Cases covered corrupt fields, retries, expiry, per-node history, missing features, and unavailable generation. Separate gas-agent fault assertions passed. Assistant tests used substitutes. In a separate ten-step simulation of three nodes, 24 snapshots flagged disagreement and six were critical. The simulation lacks independent event labels.
+
+\section{Limitations and Validation Priorities}
+Future trials should synchronize electrical response, reference concentrations, environmental conditions, and reviewed events. Reserve entire sessions, instruments, and sites before fitting scalers or generators. Compare source-only, resampled, and generated training sets on the same untouched observations. Measure event sensitivity, false alarms per node-hour, and detection delay across repeated starts and humidity changes.
+
+Matched trials with individual components disabled could isolate contributions from graph history, cross-modal triggering, and agent feedback.
+
+The recorded gateway-to-Pi demonstration and our software tests leave the complete radio-to-Jetson path unverified. A bench trial should compare decoded fields with reference instruments, measure packet loss using sequence numbers, and exercise link interruption and recovery. The design lacks certification for explosive atmospheres. No result here supports operational use as a protective instrument.
+
+Language evaluation requires separate evidence. A Jetson trial should record peak unified memory, time to first token, generation rate, power, and alarm latency under concurrent ingestion. Expert review should score numeric fidelity, location attribution, evidence support, and abstention on missing data. Testing document retrieval alone, graph lookup alone, and both together would isolate their effects. Generated reflections require review before reuse because writing an incorrect assertion into memory can reinforce it across later answers.
+
+\section{Conclusion}
+The methane classifier stayed in its lowest class across the documented range while the independent rules preserved 90 alerts. For CO, higher accuracy came with more missed high-class records. Both findings support showing measurements and disagreements alongside predictions. Calibrated, time-aligned data and integrated hardware trials are needed to establish field performance.
+
+\begin{thebibliography}{99}
+\bibitem{ray} A. Ray Chowdhury, A. Pramanik, and G. C. Roy, “IoT and LoRa based smart underground coal mine monitoring system,” \emph{Microsyst. Technol.}, vol. 29, pp. 919--938, 2023, doi: 10.1007/s00542-023-05484-z.
+\bibitem{kumar} P. P. Kumar, P. S. Paul, and M. Ananda, “Development of LoRa communication system for effective transmission of data from underground coal mines,” \emph{Processes}, vol. 11, no. 6, Art. no. 1691, 2023, doi: 10.3390/pr11061691.
+\bibitem{branch} P. Branch, “Measurements and models of 915 MHz LoRa radio propagation in an underground gold mine,” \emph{Sensors}, vol. 22, no. 22, Art. no. 8653, 2022, doi: 10.3390/s22228653.
+\bibitem{hussain} M. Hussain, “Multi-sensor dataset for normal air, methyl mercaptan and hydrogen sulfide gas classification,” Mid Sweden University, ver. 1, 2023, doi: 10.5878/7zs8-5611.
+\bibitem{cgan} M. Mirza and S. Osindero, “Conditional generative adversarial nets,” arXiv:1411.1784, 2014.
+\bibitem{drift} A. Vergara, “Gas sensor array drift dataset,” UCI Machine Learning Repository, 2012, doi: 10.24432/C5RP6W.
+\bibitem{office} L. Candanedo, “Occupancy detection,” UCI Machine Learning Repository, 2016, doi: 10.24432/C5X01N.
+\bibitem{wall} A. Freire, M. Veloso, and G. Barreto, “Wall-following robot navigation data,” UCI Machine Learning Repository, 2009, doi: 10.24432/C57C8W.
+\bibitem{qwen} Qwen Team, “Qwen2.5 technical report,” arXiv:2412.15115, 2024.
+\bibitem{gguf} Qwen Team, “Qwen2.5-7B-Instruct-GGUF,” model card. [Online]. Available: \url{https://huggingface.co/Qwen/Qwen2.5-7B-Instruct-GGUF}
+\bibitem{rag} P. Lewis \emph{et al.}, “Retrieval-augmented generation for knowledge-intensive NLP tasks,” in \emph{Advances in Neural Information Processing Systems}, vol. 33, 2020, pp. 9459--9474.
+\bibitem{sbert} N. Reimers and I. Gurevych, “Sentence-BERT: Sentence embeddings using siamese BERT-networks,” in \emph{Proc. EMNLP-IJCNLP}, 2019, pp. 3982--3992, doi: 10.18653/v1/D19-1410.
+\bibitem{faiss} J. Johnson, M. Douze, and H. J\'egou, “Billion-scale similarity search with GPUs,” \emph{IEEE Trans. Big Data}, vol. 7, no. 3, pp. 535--547, 2021, doi: 10.1109/TBDATA.2019.2921572.
+\end{thebibliography}
+\end{document}
